@@ -119,7 +119,10 @@ def print_connection_information(scan):
         30: "HTTP/3",
     }
 
-    http_version = http_versions.get(response.get("http_version"), "Unknown")
+    version = response.get("http_version")
+    http_version = (
+        version if isinstance(version, str) else http_versions.get(version, "Unknown")
+    )
 
     console.print(f"[bold]HTTP Version[/bold] : {http_version}")
 

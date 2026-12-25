@@ -1,0 +1,41 @@
+*{box-sizing:border-box}
+body{margin:0;background:#171719;color:#f6f6f7;font:15px/1.55 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{border-bottom:1px solid #38383e;background:#131217}
+header div,main{width:min(1100px,92%);margin:auto}
+header div,.row,h2{display:flex;align-items:center;gap:12px}
+header div{height:64px;font-weight:650;font-size:18px}
+small,#save{margin-left:auto;font-size:13px;font-weight:500}
+small,p,dt,label,summary span{color:#b1b2bc}
+main{padding:30px 0 60px}
+h1{margin:0 0 20px;font-size:26px;font-weight:600}
+label,dt{font-size:13px}
+.row{margin-top:6px}
+button,input{padding:12px 18px;border-radius:5px;border:1px solid #44454d;font:inherit}
+button{cursor:pointer;font-weight:600;background:#f5f5f7;color:#171719}
+button:hover{background:#d3e7ff}
+button:disabled{opacity:.55}
+input{background:#101014;flex:1;min-width:0;color:white;font-family:Consolas,monospace}
+:focus-visible{outline:2px solid #75adf4;outline-offset:2px}
+p,dd,small,summary{overflow-wrap:anywhere}
+#message{font-size:14px;margin:10px 0 24px}
+#summary,.columns{display:grid;gap:20px}
+#summary{grid-template-columns:repeat(6,1fr);gap:0;margin-bottom:20px}
+section,aside,#headers{border:1px solid #343439;background:#131217;border-radius:6px;min-width:0}
+#summary div{padding:16px 20px;border-right:1px solid #343439;color:#b1b2bc;font-size:13px}
+#summary div:last-child{border:none}
+strong{display:block;color:white;font-size:24px;font-weight:550}
+.columns{grid-template-columns:1.45fr 1fr;align-items:start}
+h2,details,#findings>p{margin:0;padding:15px 20px}
+h2{font-size:16px;border-bottom:1px solid #343439;min-height:60px}
+#save{padding:4px 10px}
+dl{display:grid;grid-template-columns:30% 1fr;gap:10px;margin:0;padding:18px 20px;font:14px/1.55 Consolas,monospace}
+dd{margin:0}
+details+details,aside h2:nth-of-type(2){border-top:1px solid #343439}
+summary{cursor:pointer}
+summary span{margin:0 10px 0 4px;font:13px Consolas,monospace}
+details[open] summary{ text-decoration:underline #4a8ad6;text-underline-offset:5px}
+#headers{margin-top:20px}
+#headers dl{padding:16px 0}
+#message.error,span.HIGH,span.CRITICAL{color:#ff8998}
+span.MEDIUM{color:#e2bb72}
+@media(max-width:760px){.columns{grid-template-columns:1fr}#summary{grid-template-columns:repeat(3,1fr)}#summary div{padding:10px}input,button{padding:10px}header div{font-size:16px}main{padding-top:20px}}

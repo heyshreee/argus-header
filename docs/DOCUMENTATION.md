@@ -1,11 +1,13 @@
 # 🛡️ Argus Header — Complete Technical Documentation
 
-> **Version:** 0.8.0 · **Language:** Python ≥ 3.9 · **License:** MIT
+> **Version:** 1.0.0 · **Language:** Python ≥ 3.9 · **License:** MIT
 > **Author:** Sriram ( [@heyshreee](https://github.com/heyshreee) )
 
 Argus Header is a fast, lightweight **HTTP security header analyzer**. It sends an HTTP request to one or more target URLs, inspects the response headers, and reports security misconfigurations, information leakage, CORS issues, and performance concerns — via a Rich CLI, a SARIF/JSON/HTML export, a REST API, and a web dashboard.
 
 ---
+
+See the [local browser guide](BROWSER.md) for `argus-header --web`, connection metadata and CORS rules 007–010. The standalone frontend described below remains separate.
 
 ## Table of Contents
 
@@ -92,7 +94,7 @@ The project is organized as three layers around a shared analysis core.
 ┌─────────────────────────────────────────────────────────────┐
 │                         NETWORK                              │
 │                                                              │
-│   requester.py     — requests.Session + Retry(3, backoff=1)  │
+│   requester.py     — HTTPX streaming client with HTTP/2  │
 │   utils.py         — normalize_url()                         │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -108,7 +110,7 @@ argus-header/
 │       ├── cli.py             # Argument parsing, banner, orchestration (v0.8)
 │       ├── scanner.py         # v0.8 scan pipeline (rules + scoring + report)
 │       ├── config_loader.py   # .argus.yml YAML configuration loader
-│       ├── requester.py       # HTTP fetch engine (requests + retry)
+│       ├── requester.py       # HTTP fetch engine (HTTPX + retry)
 │       ├── engine/            # Rules engine + scoring
 │       │   ├── rules.py       # Rule registration & orchestration
 │       │   ├── findings.py    # Structured finding model (Finding, as_dicts)
@@ -136,7 +138,7 @@ argus-header/
 ├── tests/                     # pytest suites
 ├── Dockerfile                 # python:3.11-slim, ENTRYPOINT python main.py
 ├── pyproject.toml             # Packaging metadata (setuptools, src layout)
-├── requirements.txt           # Runtime deps: requests, rich, pyyaml
+├── requirements.txt           # Runtime deps: httpx[http2], rich, pyyaml
 ├── requirements-dev.txt       # build, twine, pytest, pytest-cov, ruff, black, mypy
 └── docs/                      # This documentation + MVP spec
 ```
@@ -299,9 +301,9 @@ Grades: `≥98 A+ · ≥90 A · ≥80 B · ≥70 C · ≥60 D · else F`. Risk l
 `fetch_headers(url, method="GET", follow_redirects=True, timeout=10) → dict`
 
 - Normalizes the URL via `normalize_url`.
-- Builds a `requests.Session` mounted with `HTTPAdapter(max_retries=Retry(total=3, backoff_factor=1, status_forcelist=[429,500,502,503,504]))` on both schemes.
-- Sends the request with `User-Agent: HeaderScan-Tool/1.0`.
-- Maps exceptions to friendly error strings: `Timeout`, `SSLError`, `ConnectionError`, `TooManyRedirects`, `MissingSchema`, `InvalidURL`, generic `RequestException`. **Never raises** — always returns a dict.
+- Uses a streaming HTTPX client with HTTP/2 enabled and certificate verification on. Captures the final connection while the response is open.
+- Retries transient connection failures and selected status codes up to three times. A refused certificate fails the scan.
+- Preserves separate Set-Cookie fields for the cookie analyzer. Transport data appears in `connection` on successful scans.
 
 ### 5.2 `src/argus_header/engine/rules.py` (rules engine)
 
@@ -644,7 +646,7 @@ python -m http.server 5500 --directory frontend   # terminal 2 — UI on :5500
 
 ```bash
 pip install argus-header
-argus-header --version      # Argus Header 0.8.0
+argus-header --version      # Argus Header 1.0.0
 ```
 
 ### From source
@@ -668,7 +670,7 @@ pip install -e ".[api]"
 pip install -r requirements.txt -r requirements-dev.txt
 ```
 
-Runtime dependencies: `requests>=2.32.0`, `rich>=13.7.0`, `pyyaml>=6.0.0`.
+Runtime dependencies: `httpx[http2]>=0.28,<1`, `rich>=13.7.0`, `pyyaml>=6.0.0`.
 API extras (declared as `[project.optional-dependencies] api`): `fastapi`, `uvicorn`, `pydantic`.
 
 ---
@@ -897,14 +899,14 @@ Track these before calling any release production-ready:
 | 0.6.0 | Verbose reporting | Released |
 | 0.7.0 | Scoring & reports | Released |
 | 0.8.0 | Deep analysis engine | Released |
-| 0.9.0 | Deep inspection | Next |
-| 1.0.0 | Stable | Planned |
+| 0.9.0 | CLI policy and export fixes | Released |
+| 1.0.0 | Browser dashboard and connection reports | Released |
 
 - **0.6.0** (2026-08-02): 15-section `--verbose`, better output organization
 - **0.7.0** (2026-08-22): Security Score 0–100, Grade A–F, cookie analysis, stable rule IDs, enhanced JSON, Markdown & HTML export, API/dashboard score integration
 - **0.8.0** (2026-09-03): Deep rules engine (9 rule families), Score Engine 2.0 (A+ grades), SARIF + cyberpunk HTML exports, `diff` command, CI/CD gating, YAML config
-- **0.9.0** (next): TLS inspection, certificate analysis, HTTP/2 detection, advanced CORS analysis
-- **1.0.0** (planned): production docs, comprehensive testing, complete analysis
+- **0.9.0** (2026-12-25) fixed CI policies and multi-target exports.
+- **1.0.0** (2026-12-25) added the browser dashboard, TLS inspection, certificate analysis, HTTP/2 detection and passive CORS checks.
 
 ---
 

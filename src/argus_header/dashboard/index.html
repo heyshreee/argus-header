@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Argus Header · Response inspector</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+<header><div><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 16Q16 -3 30 16Q16 35 2 16Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="5" fill="currentColor"/></svg>Argus Header <small>Local session</small></div></header>
+<main>
+<h1>Response inspector</h1>
+<form><label for="url">Public URL</label><div class="row"><input id="url" required autocomplete="off" placeholder="https://example.com" spellcheck="false"><button>Analyze</button></div></form>
+<p id="message" role="status">Enter a public site you manage. Redirects stop at the first response.</p>
+<section aria-label="Summary" id="summary"></section>
+<div class="columns">
+<section><h2>Findings <button hidden id="save">Save JSON</button></h2><div id="findings"><p>Recommendations will appear here in severity order.</p></div></section>
+<aside><h2>Connection</h2><dl id="transport"></dl><h2>Certificate</h2><dl id="cert"></dl></aside>
+</div>
+<details id="headers" hidden><summary>Response headers</summary><dl></dl></details>
+</main>
+</html>

@@ -58,3 +58,36 @@ def test_trace_method_flagged():
 def test_references_present():
     findings = analyze_cors({"access-control-allow-origin": "*"})
     assert findings[0]["references"]
+
+
+def test_malformed_origins():
+    for value in [
+        "https://a.test, https://b.test",
+        "https://a.test/path",
+        "https://a.test:invalid",
+        "",
+    ]:
+        assert "ARGUS-CORS-008" in {
+            f["id"] for f in analyze_cors({"access-control-allow-origin": value})
+        }
+    assert not analyze_cors({"access-control-allow-origin": "https://[::1]:8080"})
+
+
+def test_credentials_case_sensitive():
+    findings = analyze_cors({"access-control-allow-credentials": "True"})
+    assert [f["id"] for f in findings] == ["ARGUS-CORS-007"]
+
+
+def test_credentialed_wildcard_directives():
+    headers = {
+        "access-control-allow-origin": "https://a.test",
+        "access-control-allow-credentials": "true",
+        "access-control-allow-methods": "*",
+        "access-control-allow-headers": "*",
+        "access-control-expose-headers": "*, Set-Cookie",
+    }
+    ids = [f["id"] for f in analyze_cors(headers)]
+    assert ids.count("ARGUS-CORS-009") == 3
+    assert "ARGUS-CORS-010" in ids
+    del headers["access-control-allow-credentials"]
+    assert [f["id"] for f in analyze_cors(headers)] == ["ARGUS-CORS-010"]

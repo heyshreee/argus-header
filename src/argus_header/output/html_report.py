@@ -11,6 +11,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+from argus_header.connection import connection_lines
 from argus_header.models.report import CATEGORIES
 
 
@@ -194,6 +195,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:12px; }}
 
     <section class="panel">
         <h2>Scan Info</h2>
+        {"".join("<p>" + escape(line) + "</p>" for line in connection_lines(report.get("connection", {})))}
         <p>Target: <code>{escape(str(scan.get('target', 'N/A')))}</code></p>
         <p>Status: <code>{escape(str(scan.get('status', 'N/A')))}</code> • Method: <code>{escape(str(scan.get('method', 'GET')))}</code></p>
         <p>Timestamp: <code>{escape(str(scan.get('timestamp', 'N/A')))}</code> • Duration: <code>{float(scan.get('duration_seconds', 0)):.2f}s</code></p>

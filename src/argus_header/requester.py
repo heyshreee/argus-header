@@ -1,89 +1,69 @@
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+"""Fetch response headers and transport metadata in the same request."""
 
+import ssl
+import time
+
+import httpx
+
+from .connection import inspect_connection
 from .utils import normalize_url
 
 
 def fetch_headers(url: str, method="GET", follow_redirects=True, timeout=10):
-    """
-    Fetches headers from the target URL.
-    Returns a dictionary containing headers, status code, and URL.
-    """
-    target_url = normalize_url(url)
-
-    # Configure retry logic (3 attempts)
-    retry_strategy = Retry(
-        total=3, backoff_factor=1, status_forcelist=[429, 500, 502, 503, 504]
-    )
-    adapter = HTTPAdapter(max_retries=retry_strategy)
-    session = requests.Session()
-    session.mount("https://", adapter)
-    session.mount("http://", adapter)
-
     try:
-        response = session.request(
-            method=method,
-            url=target_url,
-            allow_redirects=follow_redirects,
+        with httpx.Client(
+            http2=True,
             timeout=timeout,
-            headers={"User-Agent": "HeaderScan-Tool/1.0"},  # Polite User-Agent
-        )
-
-        # requests combines repeated Set-Cookie fields in ``response.headers``.
-        # Keep their original boundaries for the cookie analyzer.
-        raw_headers = response.raw.headers
-        getlist = getattr(raw_headers, "getlist", None)
-        cookie_headers = getlist("Set-Cookie") if getlist else []
-
-        return {
-            "success": True,
-            "url": response.url,
-            "status_code": response.status_code,
-            "headers": dict(response.headers),
-            "set_cookie_headers": list(cookie_headers),
-            "http_version": response.raw.version,
-        }
-
-    except requests.exceptions.Timeout:
-        return {
-            "success": False,
-            "url": target_url,
-            "error": "Request timed out. The server took too long to respond.",
-        }
-    except requests.exceptions.SSLError:
-        return {
-            "success": False,
-            "url": target_url,
-            "error": "SSL verification failed. The certificate might be invalid.",
-        }
-    except requests.exceptions.ConnectionError:
-        return {
-            "success": False,
-            "url": target_url,
-            "error": "Failed to connect to the server. Please check the URL and your internet connection.",
-        }
-    except requests.exceptions.TooManyRedirects:
-        return {
-            "success": False,
-            "url": target_url,
-            "error": "Too many redirects. The URL might be in a redirect loop.",
-        }
-    except requests.exceptions.MissingSchema:
-        return {
-            "success": False,
-            "url": target_url,
-            "error": "Invalid URL format. Missing schema (http:// or https://).",
-        }
-    except requests.exceptions.InvalidURL:
-        return {
-            "success": False,
-            "url": target_url,
-            "error": "Invalid URL. Please check the URL and try again.",
-        }
-    except requests.exceptions.RequestException as e:
-        return {
-            "success": False,
-            "url": target_url,
-            "error": f"An error occurred: {e!s}",
-        }
+            follow_redirects=follow_redirects,
+            headers={"User-Agent": "Argus-Header"},
+        ) as client:
+            for attempt in range(4):
+                try:
+                    with client.stream(method, normalize_url(url)) as response:
+                        if (
+                            response.status_code not in (429, 500, 502, 503, 504)
+                            or attempt == 3
+                        ):
+                            connection = inspect_connection(response)
+                            return {
+                                "success": True,
+                                "url": str(response.url),
+                                "status_code": response.status_code,
+                                "headers": dict(response.headers),
+                                "set_cookie_headers": response.headers.get_list(
+                                    "set-cookie"
+                                ),
+                                "http_version": connection["http_version"],
+                                "connection": connection,
+                            }
+                        retry_after = response.headers.get("retry-after")
+                        if retry_after:
+                            if (
+                                not retry_after.isdecimal()
+                                or len(retry_after) > 5
+                                or int(retry_after) > timeout
+                            ):
+                                return {
+                                    "success": False,
+                                    "error": "Server requested a later retry.",
+                                }
+                            time.sleep(int(retry_after))
+                            continue
+                except httpx.ConnectError as exc:
+                    if isinstance(
+                        exc.__cause__, ssl.SSLCertVerificationError
+                    ) or "CERTIFICATE_VERIFY_FAILED" in str(exc):
+                        return {
+                            "success": False,
+                            "error": "TLS certificate verification failed. Check the hostname, validity dates and trust chain.",
+                        }
+                    if attempt == 3:
+                        raise
+                time.sleep(2**attempt)
+    except httpx.TimeoutException:
+        return {"success": False, "error": "Request timed out."}
+    except httpx.TooManyRedirects:
+        return {"success": False, "error": "Too many redirects."}
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, OSError) as exc:
+        return {"success": False, "error": f"Request failed: {exc}"}
+    return {"success": False, "error": "Request failed."}

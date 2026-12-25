@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0] - 2026-12-25
+
+- Launch a packaged, loopback-only browser dashboard with `argus-header --web`.
+- Report the negotiated HTTP version, TLS session and peer certificate validity.
+- Check CORS origin syntax, credential directives and response header exposure.
+- Switch HTTP fetching to HTTPX with HTTP/2 support. Reinstall dependencies when upgrading from source.
+
 ## [0.9.0] - 2026-12-25
 
 ### Fixed

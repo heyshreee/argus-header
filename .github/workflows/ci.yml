@@ -24,10 +24,10 @@ jobs:
           pip install ruff black==25.11.0 mypy pytest pytest-cov types-PyYAML types-requests
           pip install -e ".[api]"
       - name: Lint (ruff)
-        run: ruff check src tests
+        run: ruff check src tests api.py
       - name: Format (black)
-        run: black --check src tests
+        run: black --check src tests api.py
       - name: Types (mypy)
-        run: mypy src
+        run: mypy src api.py
       - name: Tests
         run: python -m pytest -v

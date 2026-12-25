@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from .connection import connection_lines
+
 
 def render_markdown(report: dict) -> str:
     """Render a canonical report dictionary as Markdown."""
@@ -28,6 +30,9 @@ def render_markdown(report: dict) -> str:
     lines.append(f"- **Duration:** `{scan.get('duration_seconds', 0):.4f}s`")
     lines.append("")
 
+    for line in connection_lines(report.get("connection", {})):
+        lines.append(f"- {line}")
+    lines.append("")
     lines.append("## Security Score")
     lines.append("")
     lines.append(f"**{score['value']} / 100 — Grade {score['grade']}**")

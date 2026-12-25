@@ -107,6 +107,8 @@ def scan_target(
         config=config,
     )
 
+    report["connection"] = response_data.get("connection", {})
+
     # Attach the response wrapper for rich rendering (keeps parity with v0.7
     # scan dicts where the reporter consumes a response block).
     report["_response"] = {
