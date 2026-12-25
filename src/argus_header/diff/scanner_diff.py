@@ -30,7 +30,7 @@ def _finding_key(f: Mapping[str, Any]) -> tuple[str, str]:
     return rule_id, evidence
 
 
-def _unmatched(items: list[dict], other: list[dict]) -> list[dict]:
+def unmatched_findings(items: list[dict], other: list[dict]) -> list[dict]:
     """Cancel matching instances one at a time, preserving input order."""
     remaining = Counter(_finding_key(f) for f in other)
     changes = []
@@ -39,14 +39,16 @@ def _unmatched(items: list[dict], other: list[dict]) -> list[dict]:
         if remaining[key]:
             remaining[key] -= 1
             continue
-        changes.append(
-            {
-                "id": item["id"],
-                "title": item.get("title") or item.get("issue") or item["id"],
-                "severity": item.get("severity"),
-            }
-        )
+        changes.append(item)
     return changes
+
+
+def _summary(item: dict) -> dict:
+    return {
+        "id": item["id"],
+        "title": item.get("title") or item.get("issue") or item["id"],
+        "severity": item.get("severity"),
+    }
 
 
 def scan_diff(before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, Any]:
@@ -54,8 +56,12 @@ def scan_diff(before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, 
     before_findings = _findings_of(before)
     after_findings = _findings_of(after)
 
-    fixed = _unmatched(before_findings, after_findings)
-    new = _unmatched(after_findings, before_findings)
+    fixed = [
+        _summary(item) for item in unmatched_findings(before_findings, after_findings)
+    ]
+    new = [
+        _summary(item) for item in unmatched_findings(after_findings, before_findings)
+    ]
 
     score_before = _score_of(before)
     score_after = _score_of(after)
@@ -78,7 +84,7 @@ def scan_diff(before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, 
     }
 
 
-def _index(data: object, side: str) -> dict[str, dict]:
+def index_reports(data: object, side: str) -> dict[str, dict]:
     reports = data if isinstance(data, list) else [data]
     if not reports:
         raise ValueError(f"{side} has no reports.")
@@ -123,8 +129,8 @@ def compare_reports(
     max_score_drop: int | None = None,
 ) -> dict[str, Any]:
     """Compare saved reports without fetching targets or recomputing scores."""
-    old = _index(before, "Baseline")
-    current = _index(after, "Current")
+    old = index_reports(before, "Baseline")
+    current = index_reports(after, "Current")
     if old.keys().isdisjoint(current):
         raise ValueError("No shared scan targets.")
     gated = fail_on_new is not None or max_score_drop is not None

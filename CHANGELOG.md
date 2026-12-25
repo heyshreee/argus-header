@@ -1,6 +1,11 @@
 # Changelog
 
-## [Unreleased] - 1.2.0
+## [1.2.0] - 2026-12-25
+
+- Open saved JSON reports and batches in the local dashboard. Compare files offline and download the complete comparison.
+- Filter findings by severity, category, rule ID or title without changing totals.
+- Show a compact score by default, the category breakdown with `--score` and request details with `--verbose`.
+- Add `check-config [FILE]`. Invalid configurations now exit 2 before scanning, including duplicate keys, unknown fields and incorrectly typed settings.
 
 ## [1.1.0] - 2026-12-25
 

@@ -39,3 +39,39 @@ details[open] summary{ text-decoration:underline #4a8ad6;text-underline-offset:5
 #message.error,span.HIGH,span.CRITICAL{color:#ff8998}
 span.MEDIUM{color:#e2bb72}
 @media(max-width:760px){.columns{grid-template-columns:1fr}#summary{grid-template-columns:repeat(3,1fr)}#summary div{padding:10px}input,button{padding:10px}header div{font-size:16px}main{padding-top:20px}}
+[hidden]{display:none!important}
+nav{display:flex;gap:22px;border-bottom:1px solid #393940;margin-bottom:22px}
+nav button{padding:8px 0;background:none;color:#bebec7;border:0;border-radius:0;font-size:14px}
+nav button:hover{color:white;background:none}
+nav [aria-pressed=true]{color:white;border-bottom:2px solid #75adf4}
+#clear{margin-left:auto}
+select,input[type=file]{display:block;width:100%;min-width:0;color:#efeff4;background:#101014;border:1px solid #44454d;border-radius:5px;padding:10px;font:14px "Segoe UI",system-ui,sans-serif}
+input[type=file],#target{margin-top:5px}
+input::file-selector-button{background:#2c2c33;color:#eee;border:none;border-radius:3px;padding:4px 9px;margin-right:10px;cursor:pointer}
+.uploads{display:flex;align-items:end;gap:14px}
+.uploads label,#targetLabel{flex:1;min-width:0}
+#actions{align-items:end}
+#actions button{padding:10px 14px;white-space:nowrap}
+#context,#files p{font-size:14px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;padding:15px 20px;border-bottom:1px solid #343439}
+.filters input{flex:2 1 190px}
+.filters select{flex:1 1 137px}
+.filters>*{font:14px "Segoe UI",system-ui,sans-serif;padding:9px}
+.filters button{color:#ececf1;background:#26262c}
+.filters button:hover{background:#37373d}
+.columns.compare{grid-template-columns:1fr}
+#unmatched{margin-bottom:20px;border:1px solid #343439}
+#unmatched p{margin:6px 0}
+span.fixed{color:#78d6bd}
+span.new{color:#ecbb76}
+#findings small{display:block}
+@media(max-width:760px){
+ nav{gap:12px}nav button{font-size:13px}
+ .uploads{display:grid;grid-template-columns:minmax(0,1fr)}
+ #actions{align-items:stretch;flex-direction:column}
+ #actions button{margin-left:0}
+ #summary div:nth-child(3){border-right:0}
+ .filters{padding:12px}
+ .filters input{flex-basis:100%}
+ .filters select{flex-basis:115px}
+}

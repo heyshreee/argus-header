@@ -23,3 +23,7 @@ Let a reviewer work with existing reports through the local UI. Preserve the liv
 ## Migration Plan
 
 Ship as an additive dashboard feature with no data migration. Keep live analysis as the default and leave the standalone frontend unchanged. Verify the built wheel contains the assets and exercise the dashboard at phone and desktop widths.
+
+## CLI decisions
+
+Validate the supported target, rules and policy mappings on load. Reject ambiguous values and unknown fields with a location and status 2. Provide check-config [FILE] without a target. Preserve the summary score and make each detail flag independently useful. Machine stdout always takes precedence.
