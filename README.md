@@ -3,7 +3,7 @@
 > Fast, lightweight HTTP security header analyzer built for developers, security engineers, and penetration testers.
 
 ![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.1.0-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.2.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 Argus Header is a command-line tool that analyzes HTTP response headers and identifies common security misconfigurations, information leakage, and HTTP security best-practice issues. It scores each target from 0–100 with a letter grade and exports reports as JSON, Markdown, or HTML.
@@ -19,7 +19,17 @@ python -m pip install --upgrade argus-header
 argus-header --web
 ```
 
-Enter a public URL you manage and select **Analyze**. Read the score and severity counts first. Expand a finding for its effect and suggested fix, review the connection and certificate, or save the JSON report. Press Ctrl+C in the terminal to stop the server.
+Choose a mode in the local dashboard.
+
+| Mode | What you can do |
+| --- | --- |
+| **Analyze** | Enter a public URL you manage, review the response and save a JSON report. |
+| **Open report** | Choose an Argus JSON file, then select a target from a batch to review the recorded score and findings. |
+| **Compare reports** | Choose baseline and current files. Review score changes, new and resolved findings, and added or removed targets. Select **Download comparison** for the complete CLI-compatible JSON. |
+
+Combine severity, category and text filters to narrow findings. Search matches rule IDs and titles. Filtering changes only the displayed rows. Scores, totals and downloads stay complete.
+
+Each saved file can contain one successful scan or a batch up to 5 MiB. Saved files stay in memory on your computer. The dashboard does not contact the recorded targets. Use **Clear** to reset, or press Ctrl+C in the terminal to stop the server.
 
 For a fixed port without launching a browser, run `argus-header --web --port 8765 --no-browser` and open the printed URL.
 
@@ -95,25 +105,12 @@ Analyzes:
 
 ---
 
-# 🔍 Verbose Mode
+## Terminal detail controls
 
-The `--verbose` option provides a comprehensive scan report including:
-
-- Scan Information
-- Target Information
-- Request Configuration
-- Connection Information
-- HTTP Response Details
-- Redirect Information
-- Response Headers
-- Security Headers
-- Missing Security Headers
-- Present Security Headers
-- Information Leakage
-- Response Statistics
-- Findings Summary
-- Overall Assessment
-- End of Scan Summary
+- A standard scan includes a compact score, grade and risk.
+- `--score` expands the score into category points and severity totals.
+- `--verbose` adds the scan ID, timestamp, request settings, final URL, duration, response headers and finding totals. Headers can contain sensitive values.
+- Combine both flags for a detailed review. JSON and SARIF stdout remain machine-readable.
 
 ---
 
@@ -134,7 +131,7 @@ argus-header --version
 Expected output:
 
 ```text
-Argus Header 1.1.0
+Argus Header 1.2.0
 ```
 
 ---
@@ -261,11 +258,37 @@ argus-header https://example.com --fail-on high
 argus-header https://example.com --min-score 80
 ```
 
-YAML Configuration
+### Validate configuration offline
+
+```yaml
+# .argus.yml
+target:
+  method: GET
+  timeout: 10
+  redirects: true
+rules:
+  cookies: true
+  cors: true
+policy:
+  minimum_score: 80
+  fail_on: high
+```
 
 ```bash
+argus-header check-config
+argus-header check-config .argus.yml
 argus-header https://example.com --config .argus.yml
 ```
+
+Without a path, Argus checks the current directory for `.argus.yml`, `.argus.yaml`, then `.argus.json`. The check command exits 0 for a valid file and 2 for a missing or invalid file. Scans can run without a config. Invalid files stop a scan before any request. Explicit CLI values override valid file settings.
+
+| Section | Allowed keys and values |
+| --- | --- |
+| `target` | `method` is GET or HEAD, `timeout` is a positive integer in seconds, `redirects` is a boolean. |
+| `rules` | Use booleans for `csp`, `cors`, `cookies`, `hsts`, `cache`, `cross_origin`, `referrer`, `permissions` and `base_headers`. |
+| `policy` | `minimum_score` is an integer from 0 to 100. `fail_on` accepts critical, high, medium, low or none. |
+
+**Upgrading from 1.1.0** — remove unknown and duplicate keys, use unquoted booleans, put rules at the top level and select output files with CLI flags. Previously ignored fields such as `output` now produce an error.
 
 ### Compare saved reports in CI
 
@@ -315,6 +338,7 @@ argus-header --help
 | `--method` | HTTP Method (GET / HEAD) |
 | `--timeout` | Request timeout |
 | `--parallel` | Scan multiple URLs concurrently |
+| `check-config [FILE]` | Validate settings without a scan |
 | `--config FILE` | Load a .argus.yml configuration file |
 | `--json [FILE]` | Save report as JSON (v0.8 schema); stdout when FILE omitted |
 | `--sarif [FILE]` | Save a SARIF 2.1.0 report; stdout when FILE omitted |
@@ -343,13 +367,13 @@ $ argus-header https://example.com --score
 /_/ |_/_/  \_, /\_,_/___/___/___/  
             /_/                    
 
- ARGUS-HEADER v1.1.0
+ ARGUS-HEADER v1.2.0
  DEEP SECURITY ANALYSIS
 
  Argus Header
  HTTP Header Security Analyzer
 
-Version: 1.1.0
+Version: 1.2.0
 
 ╭──────── Scan Summary ────────╮
 │ Target: https://example.com/ │
@@ -468,7 +492,11 @@ pyproject.toml
 
 # Release highlights
 
-## v1.1.0 — Current release
+## v1.2.0 — Current release
+
+Open and compare saved batches in the browser, filter findings and download comparison JSON. Validate configuration offline and control terminal detail with `--score` and `--verbose`.
+
+## v1.1.0 — Offline comparisons
 
 Compare saved reports across deployments, export the changes as JSON and set optional build checks for new findings or falling scores.
 

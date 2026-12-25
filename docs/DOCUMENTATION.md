@@ -1,6 +1,6 @@
 # 🛡️ Argus Header — Complete Technical Documentation
 
-> **Version:** 1.1.0 · **Language:** Python ≥ 3.9 · **License:** MIT
+> **Version:** 1.2.0 · **Language:** Python ≥ 3.9 · **License:** MIT
 > **Author:** Sriram ( [@heyshreee](https://github.com/heyshreee) )
 
 Argus Header is a fast, lightweight **HTTP security header analyzer**. It sends an HTTP request to one or more target URLs, inspects the response headers, and reports security misconfigurations, information leakage, CORS issues, and performance concerns — via a Rich CLI, a SARIF/JSON/HTML export, a REST API, and a web dashboard.
@@ -64,7 +64,7 @@ Argus Header automates header auditing:
 - JSON / SARIF output to stdout
 - Markdown report export (`--markdown`)
 - Legacy HTML report export (`--html`)
-- `--verbose` deep-dive report (15 sections)
+- `--verbose` request and response details
 - URL normalization (`example.com` → `https://example.com`)
 
 ---
@@ -381,31 +381,13 @@ Use `argus-header diff before.json after.json --json --fail-on-new high --max-sc
 
 `load_config(path) → Configuration | None`
 
-- Loads a `.argus.yml` YAML configuration file.
-- Maps to a typed `Configuration` object (method, timeout, redirects, rules gating, policy fail_on / minimum_score).
-- Returns `None` when no path is given.
+- Discover .argus.yml, .argus.yaml or .argus.json in order, or load the explicit path.
+- Validate mappings, duplicate keys, names, booleans, ranges and supported policy settings. See the [configuration guide](../README.md#validate-configuration-offline).
+- `argus-header check-config [FILE]` runs validation without network access. Invalid settings exit 2 before scanning.
 
-### 5.9 `src/argus_header/verbose.py`
+### 5.9 Terminal detail controls
 
-`print_verbose(scan)` orchestrates 15 renderers, in order:
-
-| # | Section | Content highlights |
-|---|---|---|
-| 1 | Scan Information | scan ID, start/finish timestamps, duration, Argus/Python versions, OS |
-| 2 | Target Information | original vs final URL, hostname, port (defaults 80/443), protocol, method |
-| 3 | Request Configuration | method, timeout, redirects, parallel, json path, verbose flag |
-| 4 | Connection Information | decoded HTTP version, response time if recorded |
-| 5 | HTTP Response | status, Content-Type/Length/Encoding, Server, Date |
-| 6 | Redirect Information | compares original vs final URL |
-| 7 | Response Headers | every header, pretty-printed |
-| 8 | Security Headers | ✔/✘ against the 9-header watchlist |
-| 9 | Missing Security Headers | red list |
-| 10 | Present Security Headers | green list with values |
-| 11 | Information Leakage | Server, X-Powered-By, Via, X-AspNet-Version, X-Runtime |
-| 12 | Response Statistics | totals of received/present/missing headers |
-| 13 | Findings Summary | CRITICAL/HIGH/MEDIUM/LOW counts |
-| 14 | Overall Assessment | overall risk = worst severity present |
-| 15 | End of Scan | completion message, duration, version |
+The CLI renders the compact grade by default. `--score` selects the category breakdown. `--verbose` adds the effective request details, timestamp, duration, response headers and totals. JSON and SARIF stdout bypass terminal rendering. The legacy verbose.py module remains separate.
 
 ### 5.10 `src/argus_header/cli.py`
 
@@ -531,7 +513,7 @@ argus-header diff <before.json> <after.json>
 | `--markdown FILE` | none | Save a Markdown security report |
 | `--html FILE` | none | Save a legacy HTML security report (self-contained, escaped) |
 | `--parallel` | off | Scan multiple URLs concurrently (max 5 workers) |
-| `--verbose` | off | Print full 15-section report after the summary table |
+| `--verbose` | off | Show request details, timing, response headers and totals |
 | `diff` | — | Compare two scan reports (`argus-header diff before.json after.json`) |
 | `-v`, `--version` | — | Print `Argus Header <version>` and exit |
 | `-h`, `--help` | — | Help with examples |
@@ -643,7 +625,7 @@ python -m http.server 5500 --directory frontend   # terminal 2 — UI on :5500
 
 ```bash
 pip install argus-header
-argus-header --version      # Argus Header 1.1.0
+argus-header --version      # Argus Header 1.2.0
 ```
 
 ### From source
@@ -899,6 +881,7 @@ Track these before calling any release production-ready:
 | 0.9.0 | CLI policy and export fixes | Released |
 | 1.0.0 | Browser dashboard and connection reports | Released |
 | 1.1.0 | Offline batch comparisons and CI gates | Released |
+| 1.2.0 | Browser report review, CLI detail controls and configuration validation | Released |
 
 - **0.6.0** (2026-08-02): 15-section `--verbose`, better output organization
 - **0.7.0** (2026-08-22): Security Score 0–100, Grade A–F, cookie analysis, stable rule IDs, enhanced JSON, Markdown & HTML export, API/dashboard score integration

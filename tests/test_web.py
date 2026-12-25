@@ -57,7 +57,14 @@ def test_review(browser, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "value", ["http://127.0.0.1/", "file:///tmp", None, "", "a" * 8200]
+    "value",
+    [
+        "http://127.0.0.1/",
+        "file:///tmp",
+        None,
+        "",
+        pytest.param("a" * 8200, id="oversize"),
+    ],
 )
 def test_blocked(browser, monkeypatch, value):
     fetch = Mock()
@@ -93,3 +100,92 @@ def test_auto_open(monkeypatch):
     monkeypatch.setattr(web.ThreadingHTTPServer, "serve_forever", lambda self: None)
     web.serve(0, True)
     assert opened.call_args.args[0].startswith("http://127.0.0.1:")
+
+
+def sample(name, count=1):
+    return {
+        "scan": {"target": name},
+        "score": {"value": 90},
+        "findings": [
+            {
+                "id": "R1",
+                "category": "Cookies",
+                "severity": "HIGH",
+                "title": "<b>text</b>",
+                "evidence": "one",
+            }
+            for _ in range(count)
+        ],
+    }
+
+
+def post_pair(browser, before, after):
+    import json
+
+    first = json.dumps(before).encode()
+    return browser.post(
+        "/compare",
+        content=first + json.dumps(after).encode(),
+        headers={
+            "Content-Type": "application/octet-stream",
+            "X-Baseline-Bytes": str(len(first)),
+        },
+    )
+
+
+def test_saved_and_comparison_parity(browser, monkeypatch):
+    from argus_header.diff.scanner_diff import compare_reports
+
+    monkeypatch.setattr(web, "review", lambda *_: pytest.fail("unexpected live scan"))
+    target = "https://one.example"
+    before = [sample(target), sample("two"), sample("gone")]
+    after = [sample("two", 0), sample(target, 2), sample("extra")]
+    for data in [before, after, after[0]]:
+        response = browser.post("/reports", json=data)
+        assert response.json()["reports"] == (
+            data if isinstance(data, list) else [data]
+        )
+        assert response.headers["cache-control"] == "no-store"
+    data = post_pair(browser, before, after).json()
+    assert data["comparison"] == compare_reports(before, after)
+    assert data["details"][0]["unchanged"] == 1
+    assert data["details"][0]["new"] == [sample(target)["findings"][0]]
+    assert len(data["details"][1]["fixed"]) == 1
+    assert post_pair(browser, sample("one"), sample("two")).status_code == 400
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        [],
+        [sample("a"), sample("a")],
+        dict(sample("a"), error="timeout"),
+        {"not": "report"},
+        dict(sample("a"), connection=1),
+    ],
+)
+def test_invalid_saved_files(browser, data):
+    assert browser.post("/reports", json=data).status_code == 400
+
+
+@pytest.mark.parametrize("path", ["/reports", "/compare"])
+def test_reject_foreign_reports(browser, path):
+    assert (
+        browser.post(
+            path, json={}, headers={"Origin": "https://elsewhere.example"}
+        ).status_code
+        == 403
+    )
+
+
+def test_file_limits(browser, monkeypatch):
+    monkeypatch.setattr(web, "MAX_FILE", 256)
+    assert post_pair(browser, sample("a"), sample("a")).status_code == 200
+    assert post_pair(browser, sample("a" * 300), sample("a")).status_code == 400
+    assert browser.post("/reports", json=sample("a" * 300)).status_code == 400
+    assert (
+        browser.post(
+            "/reports", content=b"{", headers={"Content-Type": "application/json"}
+        ).status_code
+        == 400
+    )

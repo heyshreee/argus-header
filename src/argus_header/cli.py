@@ -51,6 +51,7 @@ def build_scan_parser():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
+  argus-header check-config [FILE]
   argus-header --web [--port 8765] [--no-browser]
   argus-header https://example.com
   argus-header https://example.com --score
@@ -174,7 +175,11 @@ Examples:
 
 def scan_targets(args) -> int:
     """Run the v0.8 scan pipeline. Returns the process exit code."""
-    config = load_config(args.config)
+    try:
+        config = load_config(args.config)
+    except (OSError, ValueError) as exc:
+        errors.print(f"Configuration error: {exc}", markup=False)
+        return 2
 
     fail_on = args.fail_on or (config.policy.fail_on if config else None) or "none"
     min_score = (
@@ -207,7 +212,7 @@ def scan_targets(args) -> int:
             continue
 
         if not _machine_output(args):
-            _present_report(report)
+            _present_report(report, args, config)
         _handle_outputs(report, args, index)
 
         if ci_mode:
@@ -260,7 +265,7 @@ def _collect_reports(args, config):
     return [run(url) for url in urls]
 
 
-def _present_report(report) -> None:
+def _present_report(report, args, config) -> None:
     console.print(
         Panel(
             f"[bold green]Target:[/bold green] {report['scan']['target']}\n"
@@ -282,7 +287,34 @@ def _present_report(report) -> None:
             "[bold green]✓ No security misconfigurations detected.[/bold green]"
         )
 
-    print_score_breakdown(ScoreData.from_dict(report["score"]))
+    score = ScoreData.from_dict(report["score"])
+    if args.score:
+        print_score_breakdown(score)
+    else:
+        console.print(
+            f"Score: {score.score}/100  Grade: {score.grade}  Risk: {score.risk_level}",
+            markup=False,
+        )
+    if args.verbose:
+        scan = report["scan"]
+        timeout = args.timeout or (config.timeout if config else 10)
+        redirects = not args.no_redirect and (config is None or config.redirects)
+        console.rule("Request details")
+        console.print(
+            f"Scan ID: {scan['id']}\nTime: {scan['timestamp']}\n"
+            f"Method: {scan['method']}\nTimeout: {timeout}s\n"
+            f"Follow redirects: {redirects}\nFinal URL: {scan['final_url']}\n"
+            f"Duration: {scan['duration_seconds']:.4f}s",
+            markup=False,
+        )
+        console.rule("Response headers")
+        for key, value in sorted(report["headers"].items()):
+            console.print(f"{key}: {value}", markup=False)
+        console.rule("Finding totals")
+        console.print(
+            "  ".join(f"{name}: {count}" for name, count in report["summary"].items()),
+            markup=False,
+        )
 
 
 def _machine_output(args) -> bool:
@@ -386,6 +418,20 @@ def run_diff(argv) -> int:
 def main():
     argv = sys.argv[1:]
 
+    if argv and argv[0] == "check-config":
+        check = argparse.ArgumentParser(
+            prog="argus-header check-config",
+            description="Validate a configuration without scanning.",
+        )
+        check.add_argument("file", nargs="?")
+        try:
+            if load_config(check.parse_args(argv[1:]).file) is None:
+                check.error("No .argus.yml, .argus.yaml or .argus.json found.")
+        except (OSError, ValueError) as exc:
+            check.error(str(exc))
+        print("Configuration valid.")
+        sys.exit(0)
+
     if "--web" in argv:
         from .web import serve
 
@@ -419,6 +465,10 @@ def main():
 
     args = parser.parse_args(argv)
 
+    if args.timeout is not None and args.timeout <= 0:
+        parser.error("--timeout must be positive.")
+    if args.min_score is not None and not 0 <= args.min_score <= 100:
+        parser.error("--min-score must be between 0 and 100.")
     if args.json == args.sarif == "-":
         parser.error("Choose one stdout format or specify an output file.")
     if not _machine_output(args):

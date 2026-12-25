@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "argus-header"
-version = "1.1.0"
+version = "1.2.0"
 description = "Review HTTP headers, TLS connections and certificates from the CLI or a local browser dashboard."
 readme = "README.md"
 requires-python = ">=3.9"

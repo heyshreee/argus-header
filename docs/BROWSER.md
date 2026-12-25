@@ -22,6 +22,16 @@ The app ships inside the wheel and loads its own CSS and JavaScript. It needs ne
 
 The server requires its own host and origin for JSON submissions, rejects non-public DNS results and never follows web-mode redirects. Keep it on loopback. DNS validation is a point-in-time check. Do not expose this local tool as a network service. Use the standalone API for the existing separately deployed frontend.
 
+## Review saved reports
+
+Select **Open report**, choose a JSON export and press **Open**. A file may hold one report or an array of reports, including CLI JSON redirected to a file. Switch between targets using the selector. The saved timestamp appears when available. Optional connection details may be absent in older files. **Save JSON** downloads the selected report.
+
+Select **Compare reports**, choose the baseline on the left and the current file on the right, then press **Compare**. Use the same rules on both sides. Matching uses exact original targets, independent of order. Expand **Target changes** for additions and removals. The score change is current minus baseline. The counts include unchanged findings, while the list shows new and resolved findings only. **Download comparison** exports all targets with the same result as `argus-header diff before.json after.json --json`. This export is a comparison and cannot be reopened as a scan.
+
+Filter by severity and category or search ID and title without regard to case. Filters combine. **Reset filters** restores the complete list. Downloads and scores always use unfiltered data.
+
+Use UTF-8 JSON, up to 5 MiB per input. Empty batches, failed scans, duplicate targets, malformed data and comparisons without a shared target are rejected. The packaged server receives the selected file contents over loopback and never follows URLs inside reports. No report history is stored. **Clear** or changing modes discards the session. Existing files on disk remain untouched.
+
 ## Interpret a connection
 
 ```sh
@@ -57,3 +67,8 @@ See MDN on [allow-origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Refe
 ## Verify
 
 Run `python -m pytest -q tests/test_connection.py tests/test_cors.py tests/test_web.py` for deterministic checks. Run `python -m pytest -q` for the full suite. The existing requester smoke tests use the network. Validate the specification with `openspec validate browser-transport-review --strict`.
+
+
+### Browser regression test
+
+With Chrome installed, run `npm install --no-save --no-package-lock playwright-core` in a disposable checkout. Start `argus-header --web --port 8765 --no-browser` and run `node tests/browser_review.cjs http://127.0.0.1:8765/` in another terminal. The test uses synthetic files and checks target selection, filtering, exports, clearing and viewport widths. These development dependencies are optional.

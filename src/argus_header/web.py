@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import socket
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
 
+from .diff.scanner_diff import compare_reports, index_reports, unmatched_findings
 from .scanner import scan_target
 from .url_safety import validate_public_http_url
 from .utils import normalize_url
@@ -29,6 +31,53 @@ def review(value: str) -> dict:
     )
     report.pop("_response", None)
     return report
+
+
+MAX_FILE = 5 * 1024 * 1024
+LIMITS = {"/review": 8192, "/reports": MAX_FILE, "/compare": MAX_FILE * 2}
+
+
+def _decode(raw: bytes):
+    if not 0 < len(raw) <= MAX_FILE:
+        raise ValueError("Each JSON file must be nonempty and at most 5 MiB.")
+    return json.loads(raw.decode("utf-8-sig"))
+
+
+def saved_reports(raw: bytes) -> list[dict]:
+    reports = index_reports(_decode(raw), "Saved")
+    for report in reports.values():
+        for field in ("summary", "headers", "connection"):
+            if field in report and not isinstance(report[field], dict):
+                raise ValueError(f"Invalid report field: {field}.")
+        cert = report.get("connection", {}).get("certificate")
+        if cert is not None and (
+            not isinstance(cert, dict) or not isinstance(cert.get("names", []), list)
+        ):
+            raise ValueError("Invalid certificate details.")
+    return list(reports.values())
+
+
+def comparison(raw: bytes, split: int) -> dict:
+    """Read two concatenated files, preserving individual byte limits."""
+    if not 0 < split < len(raw):
+        raise ValueError("Select a baseline and a current file.")
+    before, after = _decode(raw[:split]), _decode(raw[split:])
+    result = compare_reports(before, after)
+    old = index_reports(before, "Baseline")
+    current = index_reports(after, "Current")
+    details = []
+    for change in result["comparisons"]:
+        target = change["target"]
+        previous = old[target]["findings"]
+        latest = current[target]["findings"]
+        details.append(
+            {
+                "new": unmatched_findings(latest, previous),
+                "fixed": unmatched_findings(previous, latest),
+                "unchanged": len(latest) - len(change["new"]),
+            }
+        )
+    return {"comparison": result, "details": details}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -71,22 +120,45 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed(post=True):
             return
-        if self.path != "/review":
+        if self.path not in LIMITS:
             self.send_error(404)
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if (
-                self.headers.get_content_type() != "application/json"
-                or not 0 < size <= 8192
-            ):
-                raise ValueError("Expected a JSON URL string up to 8192 bytes.")
-            value = json.loads(self.rfile.read(size))
-            result = review(value)
-            self.send_data(
-                400 if result.get("error") else 200, json.dumps(result).encode()
+            expected = (
+                "application/octet-stream"
+                if self.path == "/compare"
+                else "application/json"
             )
-        except (ValueError, httpx.InvalidURL, RecursionError) as exc:
+            if (
+                self.headers.get_content_type() != expected
+                or not 0 < size <= LIMITS[self.path]
+            ):
+                # An unread body can reset the connection before the client
+                # receives our error. Drain small requests within a fixed budget.
+                if 0 < size <= 65536:
+                    self.connection.settimeout(1)
+                    try:
+                        self.rfile.read(size)
+                    except socket.timeout:
+                        pass
+                raise ValueError(
+                    f"Expected {expected} up to {LIMITS[self.path]} bytes."
+                )
+            raw = self.rfile.read(size)
+            if len(raw) != size:
+                raise ValueError("Incomplete request body.")
+            if self.path == "/review":
+                result = review(_decode(raw))
+            elif self.path == "/reports":
+                result = {"reports": saved_reports(raw)}
+            else:
+                result = comparison(raw, int(self.headers.get("X-Baseline-Bytes", "0")))
+            self.send_data(
+                400 if result.get("error") else 200,
+                json.dumps(result, allow_nan=False).encode(),
+            )
+        except (ValueError, TypeError, httpx.InvalidURL, RecursionError) as exc:
             self.send_data(400, json.dumps({"error": str(exc)}).encode())
 
 

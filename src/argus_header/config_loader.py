@@ -30,4 +30,7 @@ def _from_file(path: str) -> Configuration:
         raise FileNotFoundError(f"Configuration file not found: {path}")
 
     text = filepath.read_text(encoding="utf-8")
-    return Configuration.loads(text)
+    try:
+        return Configuration.loads(text, json_file=filepath.suffix.lower() == ".json")
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ValueError(f"{filepath}: {exc}") from exc

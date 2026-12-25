@@ -8,13 +8,44 @@
 <header><div><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 16Q16 -3 30 16Q16 35 2 16Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="5" fill="currentColor"/></svg>Argus Header <small>Local session</small></div></header>
 <main>
 <h1>Response inspector</h1>
-<form><label for="url">Public URL</label><div class="row"><input id="url" required autocomplete="off" placeholder="https://example.com" spellcheck="false"><button>Analyze</button></div></form>
-<p id="message" role="status">Enter a public site you manage. Redirects stop at the first response.</p>
+<nav aria-label="Review mode">
+<button data-mode="live" aria-pressed="true">Analyze</button>
+<button data-mode="saved" aria-pressed="false">Open report</button>
+<button data-mode="compare" aria-pressed="false">Compare reports</button>
+<button id="clear">Clear</button>
+</nav>
+<form autocomplete="off">
+<div id="live"><label for="url">Public URL</label><div class="row"><input id="url" required autocomplete="off" placeholder="https://example.com" spellcheck="false"><button>Analyze</button></div></div>
+<div id="files" hidden>
+<div class="uploads">
+<label><span id="fileLabel">Report JSON</span><input id="first" type="file" accept=".json,application/json" disabled required></label>
+<label id="secondLabel" hidden>Current JSON<input id="second" type="file" accept=".json,application/json" disabled required></label>
+<button id="open">Open</button>
+</div>
+<p>JSON files up to 5 MiB each. Processed in memory on this computer.</p>
+</div>
+</form>
+<p id="message" role="status"></p>
+<div id="results" hidden>
+<div class="row" id="actions">
+<label id="targetLabel">Target<select id="target"></select></label>
+<button id="save">Save JSON</button>
+</div>
+<p id="context"></p>
+<details id="unmatched" hidden><summary>Target changes</summary><div></div></details>
 <section aria-label="Summary" id="summary"></section>
 <div class="columns">
-<section><h2>Findings <button hidden id="save">Save JSON</button></h2><div id="findings"><p>Recommendations will appear here in severity order.</p></div></section>
+<section><h2>Findings <small id="count" role="status"></small></h2>
+<div class="filters">
+<input type="search" id="search" aria-label="Search findings" placeholder="Search by rule ID or title">
+<select id="severity" aria-label="Severity"><option value="">All severities</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select>
+<select id="category" aria-label="Category"></select>
+<button id="reset">Reset filters</button>
+</div>
+<div id="findings"></div></section>
 <aside><h2>Connection</h2><dl id="transport"></dl><h2>Certificate</h2><dl id="cert"></dl></aside>
 </div>
-<details id="headers" hidden><summary>Response headers</summary><dl></dl></details>
+<details id="headers"><summary>Response headers</summary><dl></dl></details>
+</div>
 </main>
 </html>
