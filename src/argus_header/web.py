@@ -57,12 +57,18 @@ def saved_reports(raw: bytes) -> list[dict]:
     return list(reports.values())
 
 
-def comparison(raw: bytes, split: int) -> dict:
+def comparison(
+    raw: bytes, split: int, severity: str | None = None, drop: str | None = None
+) -> dict:
     """Read two concatenated files, preserving individual byte limits."""
     if not 0 < split < len(raw):
         raise ValueError("Select a baseline and a current file.")
     before, after = _decode(raw[:split]), _decode(raw[split:])
-    result = compare_reports(before, after)
+    if drop is not None and not (drop.isascii() and drop.isdecimal()):
+        raise ValueError("Maximum score drop must be a whole number from 0 to 100.")
+    result = compare_reports(
+        before, after, severity, int(drop) if drop is not None else None
+    )
     old = index_reports(before, "Baseline")
     current = index_reports(after, "Current")
     details = []
@@ -153,7 +159,12 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/reports":
                 result = {"reports": saved_reports(raw)}
             else:
-                result = comparison(raw, int(self.headers.get("X-Baseline-Bytes", "0")))
+                result = comparison(
+                    raw,
+                    int(self.headers.get("X-Baseline-Bytes", "0")),
+                    self.headers.get("X-Fail-On-New"),
+                    self.headers.get("X-Max-Score-Drop"),
+                )
             self.send_data(
                 400 if result.get("error") else 200,
                 json.dumps(result, allow_nan=False).encode(),

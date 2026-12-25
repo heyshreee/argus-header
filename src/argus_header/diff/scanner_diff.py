@@ -7,11 +7,47 @@ before report but not the after) and findings that are new.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
 from argus_header.engine.policy import FAIL_ON_INDEX, SEVERITY_ORDER
+from argus_header.models.configuration import KNOWN_RULES
+
+
+def _recorded(report: Mapping[str, Any], *path: str) -> Any:
+    value: Any = report
+    for key in path:
+        if not isinstance(value, dict):
+            return None
+        value = value.get(key)
+    if path[0] == "config":
+        return value if isinstance(value, bool) else None
+    if path[0] == "scan":
+        return value if value in ("GET", "HEAD") else None
+    if isinstance(value, str) and re.fullmatch(r"[0-9][0-9a-zA-Z.+_-]{0,63}", value):
+        return value
+    return None
+
+
+def comparison_context(before: dict, after: dict) -> dict:
+    """Only compare known, recorded fields. Never infer defaults for old files."""
+
+    def pair(*path: str) -> dict:
+        old, new = _recorded(before, *path), _recorded(after, *path)
+        status = (
+            "unavailable"
+            if old is None or new is None
+            else ("matching" if old == new else "changed")
+        )
+        return {"before": old, "after": new, "status": status}
+
+    return {
+        "method": pair("scan", "method"),
+        "version": pair("tool", "version"),
+        "rules": {key: pair("config", "rules", key) for key in KNOWN_RULES},
+    }
 
 
 def _findings_of(report: Mapping[str, Any]) -> list[dict]:
@@ -129,6 +165,14 @@ def compare_reports(
     max_score_drop: int | None = None,
 ) -> dict[str, Any]:
     """Compare saved reports without fetching targets or recomputing scores."""
+    if fail_on_new is not None and fail_on_new not in [
+        s.lower() for s in SEVERITY_ORDER
+    ]:
+        raise ValueError("--fail-on-new requires critical, high, medium or low.")
+    if max_score_drop is not None and (
+        type(max_score_drop) is not int or not 0 <= max_score_drop <= 100
+    ):
+        raise ValueError("--max-score-drop must be an integer from 0 to 100.")
     old = index_reports(before, "Baseline")
     current = index_reports(after, "Current")
     if old.keys().isdisjoint(current):
@@ -142,6 +186,7 @@ def compare_reports(
         if target not in current:
             continue
         diff = scan_diff(old[target], current[target])
+        diff["context"] = comparison_context(old[target], current[target])
         violations = []
         if max_score_drop is not None and -diff["score_delta"] > max_score_drop:
             violations.append(
@@ -159,6 +204,11 @@ def compare_reports(
 
     return {
         "comparisons": comparisons,
+        "policy": (
+            {"fail_on_new": fail_on_new, "max_score_drop": max_score_drop}
+            if gated
+            else None
+        ),
         "added_targets": [target for target in current if target not in old],
         "removed_targets": [target for target in old if target not in current],
         "passed": not any(change["violations"] for change in comparisons),

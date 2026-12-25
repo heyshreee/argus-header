@@ -1,6 +1,6 @@
 # 🛡️ Argus Header — Complete Technical Documentation
 
-> **Version:** 1.2.0 · **Language:** Python ≥ 3.9 · **License:** MIT
+> **Version:** 1.3.0 · **Language:** Python ≥ 3.9 · **License:** MIT
 > **Author:** Sriram ( [@heyshreee](https://github.com/heyshreee) )
 
 Argus Header is a fast, lightweight **HTTP security header analyzer**. It sends an HTTP request to one or more target URLs, inspects the response headers, and reports security misconfigurations, information leakage, CORS issues, and performance concerns — via a Rich CLI, a SARIF/JSON/HTML export, a REST API, and a web dashboard.
@@ -375,7 +375,7 @@ Category budgets: `Content 25 · Transport 20 · Browser 25 · Isolation 15 · C
 
 `compare_reports(before, after, fail_on_new=None, max_score_drop=None)` validates objects or arrays and indexes reports by exact `scan.target`. It calls `scan_diff` for shared targets in baseline order. Findings cancel one instance at a time by ID and evidence, falling back to issue or title. The score delta is the current value minus the baseline. Posture describes only the direction of that delta.
 
-Use `argus-header diff before.json after.json --json --fail-on-new high --max-score-drop 5` for machine-readable output. Results include per-target violations and a top-level `passed` boolean. The command exits 0 for valid informational comparisons or passing policies, 1 for violations and 2 for input or output errors. Gated comparisons require the same targets. See the [CLI examples](../README.md#compare-saved-reports-in-ci).
+Use `argus-header diff before.json after.json --json --fail-on-new high --max-score-drop 5` for machine-readable output. Results include per-target context (method, version and recorded rule settings), the selected policy, per-target violations and a top-level `passed` boolean. The command exits 0 for valid informational comparisons or passing policies, 1 for violations and 2 for input or output errors. Gated comparisons require the same targets. See the [CLI examples](../README.md#compare-saved-reports-in-ci).
 
 ### 5.8 `src/argus_header/config_loader.py`
 
@@ -625,7 +625,7 @@ python -m http.server 5500 --directory frontend   # terminal 2 — UI on :5500
 
 ```bash
 pip install argus-header
-argus-header --version      # Argus Header 1.2.0
+argus-header --version      # Argus Header 1.3.0
 ```
 
 ### From source
@@ -881,6 +881,7 @@ Track these before calling any release production-ready:
 | 0.9.0 | CLI policy and export fixes | Released |
 | 1.0.0 | Browser dashboard and connection reports | Released |
 | 1.1.0 | Offline batch comparisons and CI gates | Released |
+| 1.3.0 | Comparison context, batch overview and local CI preview | Released |
 | 1.2.0 | Browser report review, CLI detail controls and configuration validation | Released |
 
 - **0.6.0** (2026-08-02): 15-section `--verbose`, better output organization

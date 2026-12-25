@@ -20,18 +20,41 @@
 <div class="uploads">
 <label><span id="fileLabel">Report JSON</span><input id="first" type="file" accept=".json,application/json" disabled required></label>
 <label id="secondLabel" hidden>Current JSON<input id="second" type="file" accept=".json,application/json" disabled required></label>
-<button id="open">Open</button>
 </div>
+<fieldset id="limits" hidden disabled>
+<legend>Preview CI limits · optional</legend>
+<div class="uploads">
+<label>Fail on new findings<select id="threshold">
+<option value="">Off</option><option value="critical">Critical</option><option value="high">High or above</option><option value="medium">Medium or above</option><option value="low">Low or above</option>
+</select></label>
+<label>Maximum score drop per target<input id="drop" type="text" inputmode="numeric" placeholder="Off · 0–100" maxlength="4"></label>
+<button type="button" id="removeLimits">Clear limits</button>
+</div>
+</fieldset>
+<button id="open">Open</button>
 <p>JSON files up to 5 MiB each. Processed in memory on this computer.</p>
 </div>
 </form>
 <p id="message" role="status"></p>
 <div id="results" hidden>
+<div id="overview" hidden>
+<section>
+<h2>Batch overview <small id="decision"></small></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Comparison overview">
+<table><thead><tr><th>Target</th><th>Before</th><th>After</th><th>Change</th><th>New</th><th>Resolved</th><th>CI</th></tr></thead>
+<tbody id="targets"></tbody></table>
+</div>
+<div class="command"><code id="command"></code><button id="copy">Copy command</button></div>
+<p>Replace before.json and after.json with your file paths. <span id="copied" role="status"></span></p>
+</section>
+</div>
 <div class="row" id="actions">
 <label id="targetLabel">Target<select id="target"></select></label>
 <button id="save">Save JSON</button>
 </div>
-<p id="context"></p>
+<p id="context" tabindex="-1"></p>
+<div id="violations"></div>
+<div id="metadata" hidden></div>
 <details id="unmatched" hidden><summary>Target changes</summary><div></div></details>
 <section aria-label="Summary" id="summary"></section>
 <div class="columns">

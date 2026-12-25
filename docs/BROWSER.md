@@ -26,7 +26,7 @@ The server requires its own host and origin for JSON submissions, rejects non-pu
 
 Select **Open report**, choose a JSON export and press **Open**. A file may hold one report or an array of reports, including CLI JSON redirected to a file. Switch between targets using the selector. The saved timestamp appears when available. Optional connection details may be absent in older files. **Save JSON** downloads the selected report.
 
-Select **Compare reports**, choose the baseline on the left and the current file on the right, then press **Compare**. Use the same rules on both sides. Matching uses exact original targets, independent of order. Expand **Target changes** for additions and removals. The score change is current minus baseline. The counts include unchanged findings, while the list shows new and resolved findings only. **Download comparison** exports all targets with the same result as `argus-header diff before.json after.json --json`. This export is a comparison and cannot be reopened as a scan.
+Select **Compare reports**, choose the baseline on the left and the current file on the right, then press **Compare**. Use the same rules on both sides. Matching uses exact original targets, independent of order. Expand **Target changes** for additions and removals. The score change is current minus baseline. The counts include unchanged findings, while the list shows new and resolved findings only. **Download comparison** exports all targets with the same result as `argus-header diff before.json after.json --json` using the same policy flags. This export is a comparison and cannot be reopened as a scan.
 
 Filter by severity and category or search ID and title without regard to case. Filters combine. **Reset filters** restores the complete list. Downloads and scores always use unfiltered data.
 
@@ -71,4 +71,14 @@ Run `python -m pytest -q tests/test_connection.py tests/test_cors.py tests/test_
 
 ### Browser regression test
 
-With Chrome installed, run `npm install --no-save --no-package-lock playwright-core` in a disposable checkout. Start `argus-header --web --port 8765 --no-browser` and run `node tests/browser_review.cjs http://127.0.0.1:8765/` in another terminal. The test uses synthetic files and checks target selection, filtering, exports, clearing and viewport widths. These development dependencies are optional.
+With Chrome installed (or set `ARGUS_BROWSER=bundled` for Playwright Chromium), run `npm install --no-save --no-package-lock playwright-core` in a disposable checkout. Start `argus-header --web --port 8765 --no-browser` and run `node tests/browser_review.cjs http://127.0.0.1:8765/` in another terminal. The test uses synthetic files and checks target selection, filtering, exports, clearing and viewport widths. These development dependencies are optional.
+
+## Comparison review
+
+Choose **Compare reports**, select two saved JSON files, then select **Compare**. The overview follows baseline order. Use the target buttons or the target selector to inspect findings. Added and removed targets appear separately under **Target changes**. Filters affect the detail list only.
+
+Open the context groups to see recorded request methods, Argus versions and rule settings. A missing field is unknown, including when an older report omitted its configuration. A change can explain a score difference but never changes the recorded scores or the gate decision.
+
+For a local CI preview, choose a severity, an allowed drop in points, or both. Select **Compare** again. A drop equal to the limit passes that check. A new finding at or above the chosen severity fails the target. Both files must cover identical targets when limits apply. Review individual failures in the target details. **Clear limits** restores an informational comparison.
+
+**Copy command** uses placeholder paths. Replace them with your own file paths in the terminal. **Download comparison** saves all targets, their context and violations, and the chosen policy as JSON. With no limits, the policy is null. The browser sends the two files only to the local Argus process.

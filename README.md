@@ -3,7 +3,7 @@
 > Fast, lightweight HTTP security header analyzer built for developers, security engineers, and penetration testers.
 
 ![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.2.0-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.3.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 Argus Header is a command-line tool that analyzes HTTP response headers and identifies common security misconfigurations, information leakage, and HTTP security best-practice issues. It scores each target from 0–100 with a letter grade and exports reports as JSON, Markdown, or HTML.
@@ -25,7 +25,7 @@ Choose a mode in the local dashboard.
 | --- | --- |
 | **Analyze** | Enter a public URL you manage, review the response and save a JSON report. |
 | **Open report** | Choose an Argus JSON file, then select a target from a batch to review the recorded score and findings. |
-| **Compare reports** | Choose baseline and current files. Review score changes, new and resolved findings, and added or removed targets. Select **Download comparison** for the complete CLI-compatible JSON. |
+| **Compare reports** | Choose baseline and current files. Optionally set CI limits, then choose Compare. Select a target in the overview to inspect its context and violations. Copy the command and substitute your file paths. Review score changes, new and resolved findings, and added or removed targets. Select **Download comparison** for the complete CLI-compatible JSON. |
 
 Combine severity, category and text filters to narrow findings. Search matches rule IDs and titles. Filtering changes only the displayed rows. Scores, totals and downloads stay complete.
 
@@ -131,7 +131,7 @@ argus-header --version
 Expected output:
 
 ```text
-Argus Header 1.2.0
+Argus Header 1.3.0
 ```
 
 ---
@@ -313,6 +313,8 @@ The last command fails if any target adds a high or critical finding or loses mo
 
 **Exit codes.** A valid comparison returns `0` unless a gate fails (`1`). Invalid inputs or output errors return `2` with a diagnostic on stderr. Failed scans, duplicate targets and inputs without a shared target are invalid.
 
+**Comparison context.** Each matched target records whether the request method, tool version and each known rule setting are matching, changed or unavailable. Missing settings are never inferred. A score increase can reflect disabled rules. Context does not change gates or scores. The top-level `policy` records the chosen limits or is null for an informational comparison.
+
 The JSON result includes `passed`, `comparisons`, `added_targets` and `removed_targets`. Each comparison contains scores, delta, posture, new and fixed findings and violations. Findings match by rule ID and evidence, falling back to issue or title. A change in evidence can count as a fix and a new finding. A severity-only change does not create a new finding.
 
 ### Other commands
@@ -367,13 +369,13 @@ $ argus-header https://example.com --score
 /_/ |_/_/  \_, /\_,_/___/___/___/  
             /_/                    
 
- ARGUS-HEADER v1.2.0
+ ARGUS-HEADER v1.3.0
  DEEP SECURITY ANALYSIS
 
  Argus Header
  HTTP Header Security Analyzer
 
-Version: 1.2.0
+Version: 1.3.0
 
 ╭──────── Scan Summary ────────╮
 │ Target: https://example.com/ │
@@ -492,7 +494,11 @@ pyproject.toml
 
 # Release highlights
 
-## v1.2.0 — Current release
+## v1.3.0 — Current release
+
+Inspect comparison context, navigate batches and preview CI limits in the local dashboard. See the [comparison guide](docs/BROWSER.md#comparison-review).
+
+## v1.2.0 — Saved reports
 
 Open and compare saved batches in the browser, filter findings and download comparison JSON. Validate configuration offline and control terminal detail with `--score` and `--verbose`.
 

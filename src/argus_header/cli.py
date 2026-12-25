@@ -349,6 +349,25 @@ def _handle_outputs(report, args, index: int) -> None:
         save_markdown(report, destination(args.markdown))
 
 
+def print_comparison_context(context: dict) -> None:
+    fields = {
+        "method": context["method"],
+        "version": context["version"],
+        **context["rules"],
+    }
+    for status in ("changed", "unavailable", "matching"):
+        labels = []
+        for name, field in fields.items():
+            if field["status"] != status:
+                continue
+            if status == "changed":
+                labels.append(f"{name}: {field['before']} -> {field['after']}")
+            else:
+                labels.append(name)
+        if labels:
+            console.print(f"Context {status}: " + ", ".join(labels), markup=False)
+
+
 def run_diff(argv) -> int:
     parser = argparse.ArgumentParser(
         prog="argus-header diff",
@@ -376,8 +395,6 @@ def run_diff(argv) -> int:
         help="Maximum permitted score decrease per target (0–100).",
     )
     args = parser.parse_args(argv)
-    if args.max_score_drop is not None and not 0 <= args.max_score_drop <= 100:
-        parser.error("--max-score-drop must be between 0 and 100")
 
     try:
         result = compare_reports(
@@ -402,6 +419,7 @@ def run_diff(argv) -> int:
             for change in result["comparisons"]:
                 console.print(change["target"], markup=False)
                 print_diff_result(change)
+                print_comparison_context(change["context"])
                 for reason in change["violations"]:
                     errors.print(reason, markup=False)
             for label in ("added_targets", "removed_targets"):

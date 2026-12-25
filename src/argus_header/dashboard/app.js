@@ -35,6 +35,10 @@ function resetResults() {
   session = null;
   findings = [];
   $("#results").hidden = true;
+  $("#overview").hidden = $("#metadata").hidden = true;
+  for (const id of ["targets","command","decision","copied","violations","metadata"]) {
+    $("#" + id).replaceChildren();
+  }
   $("#save").disabled = true;
   for (const selector of ["#summary", "#findings", "#transport", "#cert", "#headers dl",
                            "#target", "#unmatched div", "#category", "#context", "#count"]) {
@@ -56,6 +60,7 @@ function switchMode(next) {
   }
   $("#live").hidden = $("#url").disabled = mode !== "live";
   $("#files").hidden = $("#first").disabled = mode === "live";
+  $("#limits").hidden = $("#limits").disabled = mode !== "compare";
   $("#secondLabel").hidden = $("#second").disabled = mode !== "compare";
   $("#fileLabel").textContent = mode === "compare" ? "Baseline JSON" : "Report JSON";
   $("#open").textContent = mode === "compare" ? "Compare" : "Open";
@@ -94,6 +99,58 @@ function resetFilters() {
   filter();
 }
 
+function signed(value) {
+  return (value > 0 ? "+" : "") + value;
+}
+
+function showOverview(result) {
+  $("#overview").hidden = false;
+  const policy = result.policy;
+  const decision = $("#decision");
+  decision.textContent = policy ? (result.passed ? "CI passed" : "CI failed") : "No CI limits";
+  decision.className = policy ? (result.passed ? "pass" : "fail") : "";
+  const args = ["argus-header diff before.json after.json"];
+  if (policy?.fail_on_new) args.push("--fail-on-new", policy.fail_on_new);
+  if (policy?.max_score_drop != null) args.push("--max-score-drop", policy.max_score_drop);
+  $("#command").textContent = args.join(" ");
+  result.comparisons.forEach((diff, index) => {
+    const row = add($("#targets"), "tr", "");
+    const button = add(add(row, "th", ""), "button", diff.target);
+    button.onclick = () => {
+      $("#target").selectedIndex = index;
+      selectTarget();
+      $("#context").focus();
+    };
+    for (const value of [diff.score_before, diff.score_after, signed(diff.score_delta),
+                         diff.new.length, diff.fixed.length]) add(row, "td", value);
+    const failed = diff.violations.length > 0;
+    const cell = add(row, "td", policy ? (failed ? "Fail" : "Pass") : "—");
+    if (policy) cell.className = failed ? "fail" : "pass";
+  });
+}
+
+function showContext(diff, index) {
+  for (const row of $("#targets").rows) row.querySelector("button").setAttribute("aria-pressed", String(row.sectionRowIndex === index));
+  $("#violations").replaceChildren();
+  for (const reason of diff.violations) add($("#violations"), "p", reason).className = "fail";
+  const panel = $("#metadata");
+  panel.hidden = false;
+  panel.replaceChildren();
+  const {method, version, rules} = diff.context;
+  const fields = Object.entries({"Request method":method, "Tool version":version, ...rules});
+  const display = value => typeof value === "boolean" ? (value ? "on" : "off") : value ?? "unknown";
+  for (const status of ["changed", "unavailable", "matching"]) {
+    const group = fields.filter(([,field]) => field.status === status);
+    if (!group.length) continue;
+    const details = add(panel, "details", "");
+    details.open = status === "changed";
+    add(details, "summary", "Context " + status + " (" + group.length + ")");
+    for (const [label, field] of group) {
+      add(details, "p", label + " · " + display(field.before) + " → " + display(field.after));
+    }
+  }
+}
+
 function selectTarget() {
   const index = $("#target").selectedIndex;
   const comparing = mode === "compare";
@@ -104,8 +161,9 @@ function selectTarget() {
   if (comparing) {
     const diff = session.comparison.comparisons[index];
     const details = session.details[index];
+    showContext(diff, index);
     stats = {Before: diff.score_before, After: diff.score_after,
-      Change: (diff.score_delta > 0 ? "+" : "") + diff.score_delta,
+      Change: signed(diff.score_delta),
       New: diff.new.length, Resolved: diff.fixed.length, Unchanged: details.unchanged};
     $("#context").textContent = "Score " + diff.posture.toLowerCase() + " · " + diff.target;
     findings = ["new", "fixed"].flatMap(change => details[change].map(item => ({...item, change})));
@@ -145,6 +203,7 @@ function showResults(data) {
   $("#targetLabel").hidden = targets.length < 2;
   $("#unmatched").hidden = !diff || !(diff.added_targets.length || diff.removed_targets.length);
   if (diff) {
+    showOverview(diff);
     for (const name of diff.added_targets) add($("#unmatched div"), "p", "Added · " + name);
     for (const name of diff.removed_targets) add($("#unmatched div"), "p", "Removed · " + name);
   }
@@ -164,7 +223,13 @@ function request() {
   const files = mode === "saved" ? [first] : [first, $("#second").files[0]];
   if (files.some(file => !file.size || file.size > 5*1024*1024)) throw new Error("Choose nonempty files up to 5 MiB each.");
   if (mode === "saved") return ["/reports", {"Content-Type":"application/json"}, first];
-  return ["/compare", {"Content-Type":"application/octet-stream", "X-Baseline-Bytes":String(first.size)}, new Blob(files)];
+  const headers = {"Content-Type":"application/octet-stream", "X-Baseline-Bytes":String(first.size)};
+  if ($("#threshold").value) headers["X-Fail-On-New"] = $("#threshold").value;
+  if ($("#drop").value) {
+    if (!/^[0-9]+$/.test($("#drop").value)) throw new Error("Enter a whole number from 0 to 100.");
+    headers["X-Max-Score-Drop"] = $("#drop").value;
+  }
+  return ["/compare", headers, new Blob(files)];
 }
 
 form.onsubmit = async event => {
@@ -191,6 +256,27 @@ form.onsubmit = async event => {
       pending = null;
       for (const btn of form.querySelectorAll("button")) btn.disabled = false;
     }
+  }
+};
+$("#threshold").onchange = $("#drop").oninput = () => {
+  resetResults();
+  if (!$("#threshold").value && !$("#drop").value && $("#first").files.length && $("#second").files.length) {
+    form.requestSubmit();
+  } else {
+    message.textContent = "Select Compare to apply the updated limits.";
+  }
+};
+$("#removeLimits").onclick = () => {
+  $("#threshold").value = $("#drop").value = "";
+  $("#threshold").onchange();
+};
+$("#copy").onclick = async () => {
+  const current = session;
+  try {
+    await navigator.clipboard.writeText($("#command").textContent);
+    if (session === current) $("#copied").textContent = "Command copied.";
+  } catch {
+    if (session === current) $("#copied").textContent = "Select the command above to copy it manually.";
   }
 };
 $("#save").onclick = () => {

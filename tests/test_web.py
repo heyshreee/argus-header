@@ -119,7 +119,7 @@ def sample(name, count=1):
     }
 
 
-def post_pair(browser, before, after):
+def post_pair(browser, before, after, **limits):
     import json
 
     first = json.dumps(before).encode()
@@ -129,6 +129,7 @@ def post_pair(browser, before, after):
         headers={
             "Content-Type": "application/octet-stream",
             "X-Baseline-Bytes": str(len(first)),
+            **limits,
         },
     )
 
@@ -189,3 +190,44 @@ def test_file_limits(browser, monkeypatch):
         ).status_code
         == 400
     )
+
+
+@pytest.mark.parametrize(
+    "score,count,passed", [(85, 1, True), (84, 1, False), (90, 2, False)]
+)
+def test_policy_preview(browser, score, count, passed):
+    from argus_header.diff.scanner_diff import compare_reports
+
+    before, after = sample("a"), sample("a", count)
+    after["score"]["value"] = score
+    limits = {"X-Fail-On-New": "high", "X-Max-Score-Drop": "5"}
+    response = post_pair(browser, before, after, **limits)
+    assert response.status_code == 200
+    result = response.json()["comparison"]
+    assert result == compare_reports(before, after, "high", 5)
+    assert result["passed"] is passed
+    assert result["policy"] == {"fail_on_new": "high", "max_score_drop": 5}
+
+
+@pytest.mark.parametrize(
+    "limits",
+    [
+        {"X-Fail-On-New": "none"},
+        {"X-Fail-On-New": "bad"},
+        {"X-Max-Score-Drop": "-1"},
+        {"X-Max-Score-Drop": "101"},
+        {"X-Max-Score-Drop": "5.2"},
+    ],
+)
+def test_invalid_preview(browser, limits):
+    assert post_pair(browser, sample("a"), sample("a"), **limits).status_code == 400
+
+
+def test_preview_requires_identical_targets(browser):
+    before = [sample("a"), sample("b")]
+    after = sample("a")
+    assert (
+        post_pair(browser, before, after, **{"X-Max-Score-Drop": "0"}).status_code
+        == 400
+    )
+    assert post_pair(browser, before, after).json()["comparison"]["policy"] is None
