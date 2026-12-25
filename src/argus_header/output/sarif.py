@@ -88,6 +88,16 @@ def build_sarif(
     }
 
 
+def build_sarif_reports(reports: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Combine scans in input order with one invocation per target."""
+    runs = []
+    for report in reports:
+        run = build_sarif(report["findings"], report["scan"]["target"])["runs"][0]
+        run["invocations"][0]["executionSuccessful"] = not report.get("error")
+        runs.append(run)
+    return {"$schema": SCHEMA, "version": SARIF_VERSION, "runs": runs}
+
+
 def _sarif_level(severity: str) -> str:
     mapping = {
         "CRITICAL": "error",

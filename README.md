@@ -3,7 +3,7 @@
 > Fast, lightweight HTTP security header analyzer built for developers, security engineers, and penetration testers.
 
 ![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)
-![Version](https://img.shields.io/badge/version-v0.8.0-blue.svg)
+![Version](https://img.shields.io/badge/version-v0.9.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 Argus Header is a command-line tool that analyzes HTTP response headers and identifies common security misconfigurations, information leakage, and HTTP security best-practice issues. It scores each target from 0–100 with a letter grade and exports reports as JSON, Markdown, or HTML.
@@ -119,7 +119,7 @@ argus-header --version
 Expected output:
 
 ```text
-Argus Header 0.8.0
+Argus Header 0.9.0
 ```
 
 ---
@@ -307,13 +307,13 @@ $ argus-header https://example.com --score
 /_/ |_/_/  \_, /\_,_/___/___/___/  
             /_/                    
 
- ARGUS-HEADER v0.8.0
+ ARGUS-HEADER v0.9.0
  DEEP SECURITY ANALYSIS
 
  Argus Header
  HTTP Header Security Analyzer
 
-Version: 0.8.0
+Version: 0.9.0
 
 ╭──────── Scan Summary ────────╮
 │ Target: https://example.com/ │
@@ -432,32 +432,14 @@ pyproject.toml
 
 # 🗺️ Roadmap
 
-## ✅ v0.8.0 — Current Release
+## ✅ v0.9.0 — Current Release
 
-### Added
+- Explicit request flags take precedence over configuration files.
+- Use `--fail-on none` to disable severity checks. A configured minimum score still applies.
+- For multiple targets, `--json scan.json` writes `scan-1.json`, `scan-2.json` and so on in input order. All file export formats use this convention.
+- With no filename, `--json` writes one object for a single target or an array for multiple targets. `--sarif` writes one document with one run per target. Only one format can use stdout per command.
 
-- Deep security rules engine (9 rule families)
-- Security Score Engine 2.0 with A+ grades
-- YAML configuration support (`--config .argus.yml`)
-- SARIF 2.1.0 report export (`--sarif`)
-- Cyberpunk-style HTML report export (`--report`)
-- `diff` command for comparing two scan reports
-- CI/CD gating via `--fail-on` and `--min-score`
-- JSON / SARIF stdout output
-- Expanded test coverage
-
-### Changed
-
-- Rewrote CLI for the v0.8 scan pipeline
-- Rewrote output renderers and analyzer layer
-- New `engine/`, `analyzers/`, `output/`, `diff/`, `models/` package structure
-- Added CRITICAL severity level
-
----
-
-## 🚀 v0.9.0 — Next
-
-Planned features:
+## Backlog
 
 - TLS Inspection
 - Certificate Analysis

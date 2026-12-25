@@ -82,6 +82,7 @@ class RulesConfig:
 @dataclass
 class PolicyConfig:
     minimum_score: int = 80
+    minimum_score_explicit: bool = field(default=False, init=False)
     fail_on: str = "high"
     enabled_rules: RulesConfig = field(default_factory=RulesConfig)
 
@@ -89,6 +90,7 @@ class PolicyConfig:
     def from_mapping(cls, data: Mapping[str, Any]) -> PolicyConfig:
         result = cls()
         if "minimum_score" in data:
+            result.minimum_score_explicit = True
             result.minimum_score = int(data["minimum_score"])
         if "fail_on" in data:
             result.fail_on = str(data["fail_on"]).lower()

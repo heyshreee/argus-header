@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.9.0] - 2026-12-25
+
+### Fixed
+
+- Honor explicit method, timeout and redirect flags over configuration defaults.
+- Disable severity checks with `--fail-on none` and enforce explicit minimum scores independently.
+- Preserve each target's file exports using numbered filenames.
+- Emit a single parseable JSON or SARIF document on stdout, including parallel scans.
+
+### Added
+
+- CLI integration tests covering configuration, policy, multi-target exports and stdout.
+
+### Removed
+
+- Landing page site (`site/`) and its Vercel deployment. The pre-removal state is archived at tag `site-archive-2026-10-20`.
+
+---
+
 ## [0.8.0] - 2026-09-03
 
 ### Added
@@ -55,7 +74,18 @@
 
 ---
 
-## [Unreleased]
+## [0.9.0] - 2026-12-25
+
+### Fixed
+
+- Honor explicit method, timeout and redirect flags over configuration defaults.
+- Disable severity checks with `--fail-on none` and enforce explicit minimum scores independently.
+- Preserve each target's file exports using numbered filenames.
+- Emit a single parseable JSON or SARIF document on stdout, including parallel scans.
+
+### Added
+
+- CLI integration tests covering configuration, policy, multi-target exports and stdout.
 
 ---
 

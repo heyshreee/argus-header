@@ -26,9 +26,9 @@ from argus_header.requester import fetch_headers
 
 def scan_target(
     target: str,
-    method: str = "GET",
-    follow_redirects: bool = True,
-    timeout: int = 10,
+    method: str | None = None,
+    follow_redirects: bool | None = None,
+    timeout: int | None = None,
     config: Configuration | None = None,
     request_validator: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
@@ -36,14 +36,13 @@ def scan_target(
 
     Returns the canonical v0.8 report dictionary.
     """
-    method = method or "GET"
-    timeout = timeout or 10
-    if config is not None:
-        method = config.method or method
-        timeout = config.timeout or timeout
-        follow_redirects = (
-            config.redirects if "redirects" in _cfg_fields(config) else follow_redirects
-        )
+    defaults = config or Configuration()
+    if method is None:
+        method = defaults.method
+    if timeout is None:
+        timeout = defaults.timeout
+    if follow_redirects is None:
+        follow_redirects = defaults.redirects
 
     start = time.perf_counter()
     if request_validator is not None:
@@ -118,11 +117,6 @@ def scan_target(
         "http_version": response_data.get("http_version"),
     }
     return report
-
-
-def _cfg_fields(config: Configuration) -> set[str]:
-    """Return the attribute names actually set on a configuration object."""
-    return set(vars(config).keys())
 
 
 def _version() -> str:

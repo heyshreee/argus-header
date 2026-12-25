@@ -95,7 +95,7 @@ def build_report(
     }
 
 
-def render_json(report: dict[str, Any]) -> str:
+def render_json(report: dict[str, Any] | list[dict[str, Any]]) -> str:
     """Serialize a report dictionary to a JSON string."""
     return json.dumps(report, indent=2)
 
