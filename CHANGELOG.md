@@ -1,5 +1,7 @@
 # Changelog
 
+## [Unreleased] - 1.2.0
+
 ## [1.1.0] - 2026-12-25
 
 - Compare single reports and JSON arrays offline, with explicit added and removed targets.
