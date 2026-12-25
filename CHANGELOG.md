@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.0] - 2026-12-25
+
+- Show changed, matching and unavailable request methods, tool versions and rule settings for each matched target in terminal, JSON and local dashboard comparisons.
+- Review a batch in baseline order, then select a target to inspect its score and findings. Added and removed targets stay separate.
+- Preview CI limits locally, inspect violations, copy the equivalent diff command and download the complete comparison with its policy. Existing exit codes and finding matching are unchanged.
+
 ## [1.2.0] - 2026-12-25
 
 - Open saved JSON reports and batches in the local dashboard. Compare files offline and download the complete comparison.

@@ -150,3 +150,52 @@ def test_reject_input_overwrite(compare, tmp_path):
 def test_invalid_gate(compare, limit):
     code, out, err = compare(report(), report(), "--max-score-drop", limit, "--json")
     assert code == 2 and not out and err
+
+
+def test_context_by_target(compare):
+    a = dict(
+        report("a"),
+        tool={"version": "1.2.0"},
+        config={"rules": {"cors": True, "hsts": False, "secret": "never-export"}},
+    )
+    a["scan"]["method"] = "GET"
+    b = dict(
+        report("a"),
+        tool={"version": "1.3.0"},
+        config={"rules": {"cors": False, "hsts": False, "csp": "never-export"}},
+    )
+    b["scan"]["method"] = "HEAD"
+    status, out, err = compare(
+        [a, report("b")], [report("b"), b], "--json", "--max-score-drop", "0"
+    )
+    assert status == 0 and not err and "never-export" not in out
+    first, second = json.loads(out)["comparisons"]
+    context = first["context"]
+    assert context["method"] == {"status": "changed", "before": "GET", "after": "HEAD"}
+    assert context["version"]["status"] == "changed"
+    assert context["rules"]["cors"] == {
+        "status": "changed",
+        "before": True,
+        "after": False,
+    }
+    assert context["rules"]["hsts"]["status"] == "matching"
+    assert context["rules"]["csp"]["status"] == "unavailable"
+    assert second["context"]["version"]["status"] == "unavailable"
+    assert not first["new"] and not first["fixed"] and first["score_delta"] == 0
+    status, out, _ = compare(a, b)
+    assert (
+        status == 0
+        and "cors: True -> False" in " ".join(out.split())
+        and "never-export" not in out
+    )
+
+
+def test_optional_metadata_is_not_required(compare):
+    old = dict(report(), tool=None, config={"rules": []})
+    new = dict(report(), tool={"version": "[red]never-export"}, config=None)
+    code, out, _ = compare(old, new, "--json")
+    assert code == 0 and "never-export" not in out
+    assert (
+        json.loads(out)["comparisons"][0]["context"]["rules"]["cors"]["status"]
+        == "unavailable"
+    )

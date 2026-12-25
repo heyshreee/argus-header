@@ -75,3 +75,30 @@ span.new{color:#ecbb76}
  .filters input{flex-basis:100%}
  .filters select{flex-basis:115px}
 }
+#open{margin-top:14px}
+#limits{min-width:0;margin:18px 0 0;border:1px solid #44454d;border-radius:6px;padding:14px}
+#limits legend{font-size:14px;padding:0 6px}
+#limits input,#limits select{width:100%;display:block;margin-top:5px;height:43px}
+#limits button,#copy{background:#26262c;color:white;font-size:14px;padding:10px 14px}
+#overview,#metadata{margin-bottom:20px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:10px 14px;text-align:right;border-bottom:1px solid #343439}
+th:first-child{text-align:left;min-width:150px;overflow-wrap:anywhere}
+thead th{color:#b1b2bc;font-weight:500}
+tbody button{color:#9fc9ff;background:none;border:0;padding:5px;text-align:left;overflow-wrap:anywhere;max-width:44vw}
+tbody button:hover,tbody button[aria-pressed=true]{background:#25334b;color:white;text-decoration:underline}
+.command{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:16px 18px 0}
+.command code{overflow-wrap:anywhere;color:#b0d6ff}
+#overview p{padding:0 18px;font-size:13px}
+.pass{color:#78d6bd}.fail{color:#ff8998}
+#metadata{border:1px solid #343439;border-radius:6px;background:#131217}
+#metadata p{margin:6px 0}
+#context{scroll-margin-top:16px}
+@media(max-width:760px){
+ nav{flex-wrap:wrap}
+ .command{align-items:start;flex-direction:column}
+ #targetLabel{width:100%}
+ #summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #summary strong{font-size:18px}
+}
