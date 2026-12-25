@@ -9,6 +9,7 @@ from rich.panel import Panel
 from argus_header import __version__
 
 from .config_loader import load_config
+from .connection import connection_lines
 from .engine.policy import evaluate_gate
 from .models.report import ScoreData
 from .output.html_report import save_html
@@ -49,6 +50,7 @@ def build_scan_parser():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
+  argus-header --web [--port 8765] [--no-browser]
   argus-header https://example.com
   argus-header https://example.com --score
   argus-header https://example.com --fail-on high
@@ -268,6 +270,9 @@ def _present_report(report) -> None:
         )
     )
 
+    for line in connection_lines(report.get("connection", {})):
+        console.print(line, markup=False)
+
     findings = report.get("findings", [])
     if findings:
         print_findings_professional(findings)
@@ -336,6 +341,28 @@ def run_diff(argv) -> int:
 
 def main():
     argv = sys.argv[1:]
+
+    if "--web" in argv:
+        from .web import serve
+
+        web = argparse.ArgumentParser(
+            prog="argus-header", description="Local browser dashboard"
+        )
+        web.add_argument("--web", action="store_true", required=True)
+        web.add_argument(
+            "--port", type=int, default=0, help="Local port (default: automatic)"
+        )
+        web.add_argument(
+            "--no-browser", action="store_true", help="Only print the local URL"
+        )
+        options = web.parse_args(argv)
+        if not 0 <= options.port <= 65535:
+            web.error("Port must be between 0 and 65535.")
+        try:
+            serve(options.port, not options.no_browser)
+        except OSError as exc:
+            web.error(str(exc))
+        return
 
     if argv and argv[0] == "diff":
         print_banner()

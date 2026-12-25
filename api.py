@@ -5,13 +5,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from argus_header import __version__
+from argus_header.scanner import scan_target
 from argus_header.schemas import (
     AnalysisSummary,
     AnalyzeRequest,
     AnalyzeResponse,
+    Finding,
     ScoreResult,
 )
-from argus_header.scanner import scan_target
 from argus_header.url_safety import UnsafeTargetError, validate_public_http_url
 from argus_header.utils import normalize_url
 
@@ -25,6 +26,7 @@ def _allowed_origins() -> list[str]:
     """
     raw = os.getenv("ARGUS_ALLOWED_ORIGINS", "http://localhost:3000")
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
 
 app = FastAPI(
     title="HTTP Header Analyzer API",
@@ -74,6 +76,7 @@ def _analyze(url: str) -> AnalyzeResponse:
         url=report["scan"]["final_url"],
         status=report["scan"]["status"],
         headers=report["headers"],
+        connection=report.get("connection", {}),
         analysis=findings,
         score=ScoreResult(
             value=score["value"],
@@ -83,24 +86,25 @@ def _analyze(url: str) -> AnalyzeResponse:
         ),
         summary=AnalysisSummary(
             total_findings=len(findings),
-            high=sum(1 for f in findings if f.get("severity") == "HIGH"),
-            medium=sum(1 for f in findings if f.get("severity") == "MEDIUM"),
-            low=sum(1 for f in findings if f.get("severity") == "LOW"),
+            critical=sum(1 for f in findings if f.severity == "CRITICAL"),
+            high=sum(1 for f in findings if f.severity == "HIGH"),
+            medium=sum(1 for f in findings if f.severity == "MEDIUM"),
+            low=sum(1 for f in findings if f.severity == "LOW"),
         ),
         timing={"backend_seconds": elapsed},
     )
 
 
-def _api_finding(finding: dict) -> dict:
-    """Adapt the v0.8 finding schema to the established dashboard contract."""
-    return {
-        "id": finding.get("id", "ARGUS-UNKNOWN"),
-        "category": finding.get("category", "General"),
-        "issue": finding.get("title", finding.get("issue", "Finding")),
-        "severity": finding.get("severity", "LOW"),
-        "risk": finding.get("risk") or finding.get("impact") or "",
-        "fix": finding.get("recommendation", finding.get("fix", "")),
-    }
+def _api_finding(finding: dict) -> Finding:
+    """Adapt a scanner finding to the dashboard response model."""
+    return Finding(
+        id=finding.get("id", "ARGUS-UNKNOWN"),
+        category=finding.get("category", "General"),
+        issue=finding.get("title", finding.get("issue", "Finding")),
+        severity=finding.get("severity", "LOW"),
+        risk=finding.get("risk") or finding.get("impact") or "",
+        fix=finding.get("recommendation", finding.get("fix", "")),
+    )
 
 
 @app.get(

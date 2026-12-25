@@ -3,12 +3,27 @@
 > Fast, lightweight HTTP security header analyzer built for developers, security engineers, and penetration testers.
 
 ![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)
-![Version](https://img.shields.io/badge/version-v0.9.0-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.0.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 Argus Header is a command-line tool that analyzes HTTP response headers and identifies common security misconfigurations, information leakage, and HTTP security best-practice issues. It scores each target from 0–100 with a letter grade and exports reports as JSON, Markdown, or HTML.
 
 ---
+
+## Browser dashboard
+
+Install Argus Header in a virtual environment and start the local app.
+
+```sh
+python -m pip install --upgrade argus-header
+argus-header --web
+```
+
+Enter a public URL you manage and select **Analyze**. Read the score and severity counts first. Expand a finding for its effect and suggested fix, review the connection and certificate, or save the JSON report. Press Ctrl+C in the terminal to stop the server.
+
+For a fixed port without launching a browser, run `argus-header --web --port 8765 --no-browser` and open the printed URL.
+
+See the [browser and connection guide](docs/BROWSER.md) for the fields, CORS checks and limits.
 
 # ✨ Features
 
@@ -119,7 +134,7 @@ argus-header --version
 Expected output:
 
 ```text
-Argus Header 0.9.0
+Argus Header 1.0.0
 ```
 
 ---
@@ -307,13 +322,13 @@ $ argus-header https://example.com --score
 /_/ |_/_/  \_, /\_,_/___/___/___/  
             /_/                    
 
- ARGUS-HEADER v0.9.0
+ ARGUS-HEADER v1.0.0
  DEEP SECURITY ANALYSIS
 
  Argus Header
  HTTP Header Security Analyzer
 
-Version: 0.9.0
+Version: 1.0.0
 
 ╭──────── Scan Summary ────────╮
 │ Target: https://example.com/ │
@@ -432,28 +447,20 @@ pyproject.toml
 
 # 🗺️ Roadmap
 
-## ✅ v0.9.0 — Current Release
+## ✅ v0.9.0 — CLI fixes
 
 - Explicit request flags take precedence over configuration files.
 - Use `--fail-on none` to disable severity checks. A configured minimum score still applies.
 - For multiple targets, `--json scan.json` writes `scan-1.json`, `scan-2.json` and so on in input order. All file export formats use this convention.
 - With no filename, `--json` writes one object for a single target or an array for multiple targets. `--sarif` writes one document with one run per target. Only one format can use stdout per command.
 
-## Backlog
+## v1.0.0 — Current release
 
-- TLS Inspection
-- Certificate Analysis
-- HTTP/2 Detection
-- Advanced CORS Analysis
-
----
-
-## 🎉 v1.0.0
-
-- Stable Public Release
-- Production-ready Documentation
-- Comprehensive Testing
-- Complete HTTP Security Analysis
+- Local browser dashboard with summary, expandable findings and JSON download
+- TLS version, cipher and application protocol
+- Peer certificate identity, issuer, validity window and expiry reminders
+- HTTP/2 negotiation and HTTP/1.1 fallback reporting
+- CORS origin, credential and response-header consistency checks
 
 ---
 

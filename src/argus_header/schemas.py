@@ -23,6 +23,7 @@ class Finding(BaseModel):
 
 class AnalysisSummary(BaseModel):
     total_findings: int
+    critical: int = 0
     high: int
     medium: int
     low: int
@@ -32,6 +33,7 @@ class AnalyzeResponse(BaseModel):
     url: str
     status: int
     headers: dict[str, str]
+    connection: dict
     analysis: list[Finding]
     score: ScoreResult
     summary: AnalysisSummary
