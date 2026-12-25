@@ -10,7 +10,8 @@ from argus_header import __version__
 
 from .config_loader import load_config
 from .connection import connection_lines
-from .engine.policy import evaluate_gate
+from .diff.scanner_diff import compare_reports
+from .engine.policy import SEVERITY_ORDER, evaluate_gate
 from .models.report import ScoreData
 from .output.html_report import save_html
 from .output.json_report import load_report, render_json, save_report
@@ -61,7 +62,7 @@ Examples:
   argus-header https://example.com --sarif          (stdout)
   argus-header https://example.com --report report.html
   argus-header https://example.com --config .argus.yml
-  argus-header diff before.json after.json
+  argus-header diff before.json after.json [--json] [--fail-on-new high] [--max-score-drop 5]
 """,
     )
 
@@ -319,24 +320,67 @@ def _handle_outputs(report, args, index: int) -> None:
 def run_diff(argv) -> int:
     parser = argparse.ArgumentParser(
         prog="argus-header diff",
-        description="Compare two Argus Header JSON reports.",
+        description="Compare saved JSON reports or arrays offline.",
     )
     parser.add_argument("before", help="Path to the before.json report.")
     parser.add_argument("after", help="Path to the after.json report.")
-    args = parser.parse_args(argv)
 
-    from .diff.scanner_diff import scan_diff
+    parser.add_argument(
+        "--json",
+        nargs="?",
+        const="-",
+        metavar="FILE",
+        help="Write comparison JSON to a file or stdout.",
+    )
+    parser.add_argument(
+        "--fail-on-new",
+        choices=[s.lower() for s in SEVERITY_ORDER],
+        help="Fail for new findings at this severity or higher.",
+    )
+    parser.add_argument(
+        "--max-score-drop",
+        type=int,
+        metavar="N",
+        help="Maximum permitted score decrease per target (0–100).",
+    )
+    args = parser.parse_args(argv)
+    if args.max_score_drop is not None and not 0 <= args.max_score_drop <= 100:
+        parser.error("--max-score-drop must be between 0 and 100")
 
     try:
-        before = load_report(args.before)
-        after = load_report(args.after)
-    except (FileNotFoundError, ValueError) as exc:
-        console.print(f"[bold red]Diff error:[/bold red] {exc}")
-        return 1
-
-    result = scan_diff(before, after)
-    print_diff_result(result)
-    return 0
+        result = compare_reports(
+            load_report(args.before),
+            load_report(args.after),
+            args.fail_on_new,
+            args.max_score_drop,
+        )
+        if args.json == "-":
+            print(render_json(result))
+        else:
+            if args.json is not None:
+                destination = Path(args.json)
+                if destination.exists() and any(
+                    destination.samefile(path) for path in (args.before, args.after)
+                ):
+                    raise ValueError(
+                        "Choose an output file different from both input files."
+                    )
+                save_report(result, args.json)
+            print_banner()
+            for change in result["comparisons"]:
+                console.print(change["target"], markup=False)
+                print_diff_result(change)
+                for reason in change["violations"]:
+                    errors.print(reason, markup=False)
+            for label in ("added_targets", "removed_targets"):
+                for target in result[label]:
+                    console.print(
+                        f"{label.replace('_',' ').title()}: {target}", markup=False
+                    )
+    except (OSError, TypeError, ValueError, RecursionError) as exc:
+        errors.print(f"Diff error: {exc}", markup=False)
+        return 2
+    return 0 if result["passed"] else 1
 
 
 def main():
@@ -365,7 +409,6 @@ def main():
         return
 
     if argv and argv[0] == "diff":
-        print_banner()
         sys.exit(run_diff(argv[1:]))
 
     parser = build_scan_parser()

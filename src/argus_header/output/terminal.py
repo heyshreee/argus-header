@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 
 from argus_header.models.report import CATEGORIES
@@ -151,7 +152,7 @@ def _item_label(item) -> str:
     if isinstance(item, dict):
         title = item.get("title") or item.get("issue") or item.get("id", "")
         rule_id = item.get("id", "")
-        return f"{rule_id} - {title}" if rule_id else str(title)
+        return escape(f"{item.get('severity') or ''} {rule_id} - {title}".strip())
     return str(item)
 
 
@@ -169,11 +170,11 @@ def print_diff_result(diff) -> None:
     if fixed:
         lines.append("FIXED")
         for item in fixed:
-            lines.append(f"  [FIXED] {_item_label(item)}")
+            lines.append(f"  - {_item_label(item)}")
     if new:
         lines.append("NEW")
         for item in new:
-            lines.append(f"  [NEW] {_item_label(item)}")
+            lines.append(f"  + {_item_label(item)}")
 
     posture = diff.get("posture", "UNCHANGED")
     pcolor = (

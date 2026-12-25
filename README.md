@@ -3,7 +3,7 @@
 > Fast, lightweight HTTP security header analyzer built for developers, security engineers, and penetration testers.
 
 ![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.0.0-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.1.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 Argus Header is a command-line tool that analyzes HTTP response headers and identifies common security misconfigurations, information leakage, and HTTP security best-practice issues. It scores each target from 0–100 with a letter grade and exports reports as JSON, Markdown, or HTML.
@@ -134,7 +134,7 @@ argus-header --version
 Expected output:
 
 ```text
-Argus Header 1.0.0
+Argus Header 1.1.0
 ```
 
 ---
@@ -267,11 +267,32 @@ YAML Configuration
 argus-header https://example.com --config .argus.yml
 ```
 
-Compare Two Reports
+### Compare saved reports in CI
+
+Save a baseline and a current report using the same rule configuration. The comparison runs offline. Reports downloaded from the local dashboard work too.
 
 ```bash
 argus-header diff before.json after.json
+argus-header diff before.json after.json --json
+argus-header diff before.json after.json --fail-on-new high --max-score-drop 5 --json changes.json
 ```
+
+The last command fails if any target adds a high or critical finding or loses more than five points. A fall from 90 to 85 passes the score check. A fall to 84 fails. Existing findings do not trigger the new-finding check.
+
+| Option | Behavior |
+| --- | --- |
+| `--json` | Print one JSON document to stdout, without a banner. |
+| `--json FILE` | Save the comparison and keep the terminal summary. Use a separate output file. |
+| `--fail-on-new LEVEL` | Check new findings at or above `low`, `medium`, `high` or `critical`. |
+| `--max-score-drop N` | Allow a decrease of up to N points per target, from 0 to 100. |
+
+**Batch comparisons.** Each input can be a report object or a nonempty JSON array. To save an array, redirect multi-target JSON stdout to a file, for example `argus-header https://example.com https://example.org --json > before.json`. Compare reports by exact `scan.target`, even when input order changes. Informational comparisons list added and removed targets. With either gate enabled the target sets must match.
+
+**Exit codes.** A valid comparison returns `0` unless a gate fails (`1`). Invalid inputs or output errors return `2` with a diagnostic on stderr. Failed scans, duplicate targets and inputs without a shared target are invalid.
+
+The JSON result includes `passed`, `comparisons`, `added_targets` and `removed_targets`. Each comparison contains scores, delta, posture, new and fixed findings and violations. Findings match by rule ID and evidence, falling back to issue or title. A change in evidence can count as a fix and a new finding. A severity-only change does not create a new finding.
+
+### Other commands
 
 Display Version
 
@@ -322,13 +343,13 @@ $ argus-header https://example.com --score
 /_/ |_/_/  \_, /\_,_/___/___/___/  
             /_/                    
 
- ARGUS-HEADER v1.0.0
+ ARGUS-HEADER v1.1.0
  DEEP SECURITY ANALYSIS
 
  Argus Header
  HTTP Header Security Analyzer
 
-Version: 1.0.0
+Version: 1.1.0
 
 ╭──────── Scan Summary ────────╮
 │ Target: https://example.com/ │
@@ -445,7 +466,11 @@ pyproject.toml
 
 ---
 
-# 🗺️ Roadmap
+# Release highlights
+
+## v1.1.0 — Current release
+
+Compare saved reports across deployments, export the changes as JSON and set optional build checks for new findings or falling scores.
 
 ## ✅ v0.9.0 — CLI fixes
 
@@ -454,7 +479,7 @@ pyproject.toml
 - For multiple targets, `--json scan.json` writes `scan-1.json`, `scan-2.json` and so on in input order. All file export formats use this convention.
 - With no filename, `--json` writes one object for a single target or an array for multiple targets. `--sarif` writes one document with one run per target. Only one format can use stdout per command.
 
-## v1.0.0 — Current release
+## v1.0.0 — Browser dashboard
 
 - Local browser dashboard with summary, expandable findings and JSON download
 - TLS version, cipher and application protocol

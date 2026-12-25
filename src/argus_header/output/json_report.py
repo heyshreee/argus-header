@@ -105,7 +105,7 @@ def save_report(report: dict[str, Any], filepath: str) -> None:
     Path(filepath).write_text(render_json(report) + "\n", encoding="utf-8")
 
 
-def load_report(filepath: str) -> dict[str, Any]:
+def load_report(filepath: str) -> dict[str, Any] | list[dict[str, Any]]:
     """Load a previously generated JSON report for comparison mode."""
     return json.loads(Path(filepath).read_text(encoding="utf-8"))
 
