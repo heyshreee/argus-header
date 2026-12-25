@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased] - 1.1.0
+
+- Update checkout and Python setup to Node.js 24 actions in CI and publishing.
+- Declare the MIT license using SPDX metadata and include LICENSE in both distributions.
+
 ## [1.0.0] - 2026-12-25
 
 - Launch a packaged, loopback-only browser dashboard with `argus-header --web`.
