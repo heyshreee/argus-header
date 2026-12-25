@@ -22,7 +22,7 @@ FAIL_ON_INDEX = {
     "high": 2,
     "medium": 3,
     "low": 4,
-    "none": 99,  # never fail on severity
+    "none": 0,  # never fail on severity
 }
 
 

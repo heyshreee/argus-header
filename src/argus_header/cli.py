@@ -1,5 +1,6 @@
 import argparse
 import sys
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 from rich.console import Console
@@ -12,7 +13,7 @@ from .engine.policy import evaluate_gate
 from .models.report import ScoreData
 from .output.html_report import save_html
 from .output.json_report import load_report, render_json, save_report
-from .output.sarif import build_sarif, render_sarif, save_sarif
+from .output.sarif import build_sarif, build_sarif_reports, render_sarif, save_sarif
 from .output.terminal import (
     print_ci_result,
     print_diff_result,
@@ -22,15 +23,16 @@ from .output.terminal import (
 from .scanner import scan_target
 
 console = Console()
+errors = Console(stderr=True)
 
-BANNER = r"""
+BANNER = rf"""
    ___
   / _ | _______ _____ _____ _____
  / __ |/ __/ _ `/ // (_-</(_-<(_-<
 /_/ |_/_/  \_, /\_,_/___/___/___/
             /_/
 
- ARGUS-HEADER v0.8.0
+ ARGUS-HEADER v{__version__}
  DEEP SECURITY ANALYSIS
 """
 
@@ -171,12 +173,6 @@ def scan_targets(args) -> int:
     """Run the v0.8 scan pipeline. Returns the process exit code."""
     config = load_config(args.config)
 
-    method = args.method or (config.method if config else "GET") or "GET"
-    timeout = args.timeout or (config.timeout if config else 10) or 10
-    follow_redirects = not args.no_redirect
-    if config is not None and not args.no_redirect:
-        follow_redirects = config.redirects
-
     fail_on = args.fail_on or (config.policy.fail_on if config else None) or "none"
     min_score = (
         args.min_score
@@ -187,23 +183,29 @@ def scan_targets(args) -> int:
     ci_mode = (
         args.fail_on is not None
         or args.min_score is not None
-        or (config is not None and (config.policy.fail_on != "none"))
+        or (
+            config is not None
+            and (
+                config.policy.fail_on != "none" or config.policy.minimum_score_explicit
+            )
+        )
     )
 
-    reports = _collect_reports(args, method, timeout, follow_redirects, config)
+    reports = _collect_reports(args, config)
 
     exit_code = 0
-    for report in reports:
+    for index, report in enumerate(reports, 1):
         target = report["scan"]["target"]
         if report.get("error"):
-            console.print(
+            errors.print(
                 f"[bold red]Error scanning {target}: {report['error']}[/bold red]"
             )
             exit_code = exit_code or 1
             continue
 
-        _present_report(report)
-        _handle_outputs(report, args)
+        if not _machine_output(args):
+            _present_report(report)
+        _handle_outputs(report, args, index)
 
         if ci_mode:
             result = evaluate_gate(
@@ -212,33 +214,43 @@ def scan_targets(args) -> int:
                 fail_on=fail_on,
                 minimum_score=min_score,
             )
-            print_ci_result(
-                ScoreData.from_dict(report["score"]),
-                target,
-                None if result.passed else result.reason,
-            )
+            if _machine_output(args):
+                if not result.passed:
+                    errors.print(f"{target}: {result.reason}", markup=False)
+            else:
+                print_ci_result(
+                    ScoreData.from_dict(report["score"]),
+                    target,
+                    None if result.passed else result.reason,
+                )
             if not result.passed:
                 exit_code = exit_code or 1
 
+    if args.json == "-":
+        print(render_json(reports if len(reports) > 1 else reports[0]))
+    elif args.sarif == "-":
+        document = build_sarif_reports(reports)
+        print(render_sarif(document))
     return exit_code
 
 
-def _collect_reports(args, method, timeout, follow_redirects, config):
+def _collect_reports(args, config):
     urls = args.url
 
     def run(url):
         return scan_target(
             url,
-            method=method,
-            follow_redirects=follow_redirects,
-            timeout=timeout,
+            method=args.method,
+            follow_redirects=False if args.no_redirect else None,
+            timeout=args.timeout,
             config=config,
         )
 
     if args.parallel and len(urls) > 1:
-        console.print(
-            f"[bold green][*][/bold green] Scanning {len(urls)} targets in parallel...\n"
-        )
+        if not _machine_output(args):
+            console.print(
+                f"[bold green][*][/bold green] Scanning {len(urls)} targets in parallel...\n"
+            )
         with ThreadPoolExecutor(max_workers=5) as executor:
             return list(executor.map(run, urls))
 
@@ -267,32 +279,36 @@ def _present_report(report) -> None:
     print_score_breakdown(ScoreData.from_dict(report["score"]))
 
 
-def _handle_outputs(report, args) -> None:
-    if args.json:
-        if args.json == "-":
-            console.print(render_json(report))
-        else:
-            save_report(report, args.json)
+def _machine_output(args) -> bool:
+    return args.json == "-" or args.sarif == "-"
 
-    if args.sarif:
+
+def _handle_outputs(report, args, index: int) -> None:
+    def destination(filename):
+        if len(args.url) == 1:
+            return filename
+        path = Path(filename)
+        return str(path.with_name(f"{path.stem}-{index}{path.suffix}"))
+
+    if args.json and args.json != "-":
+        save_report(report, destination(args.json))
+
+    if args.sarif and args.sarif != "-":
         sarif = build_sarif(report["findings"], report["scan"]["target"])
-        if args.sarif == "-":
-            console.print(render_sarif(sarif))
-        else:
-            save_sarif(sarif, args.sarif)
+        save_sarif(sarif, destination(args.sarif))
 
     if args.report:
-        save_html(report, args.report)
+        save_html(report, destination(args.report))
 
     if args.html:
         from .html_report import save_html as save_legacy_html
 
-        save_legacy_html(report, args.html)
+        save_legacy_html(report, destination(args.html))
 
     if args.markdown:
         from .markdown import save_markdown
 
-        save_markdown(report, args.markdown)
+        save_markdown(report, destination(args.markdown))
 
 
 def run_diff(argv) -> int:
@@ -333,15 +349,18 @@ def main():
 
     args = parser.parse_args(argv)
 
-    print_banner()
+    if args.json == args.sarif == "-":
+        parser.error("Choose one stdout format or specify an output file.")
+    if not _machine_output(args):
+        print_banner()
 
     try:
         sys.exit(scan_targets(args))
     except KeyboardInterrupt:
-        console.print("\n[bold yellow]Scan cancelled by user.[/bold yellow]")
+        errors.print("\n[bold yellow]Scan cancelled by user.[/bold yellow]")
         sys.exit(130)
     except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
-        console.print(f"\n[bold red]Unexpected error:[/bold red] {exc}")
+        errors.print(f"\n[bold red]Unexpected error:[/bold red] {exc}")
         sys.exit(1)
 
 
