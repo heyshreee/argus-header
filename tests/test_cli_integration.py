@@ -115,3 +115,32 @@ def test_failure_keeps_stdout_parseable(fetch, monkeypatch, capsys, option):
         assert data[1]["error"] == "timeout"
     else:
         assert not data["runs"][1]["invocations"][0]["executionSuccessful"]
+
+
+def test_compare_exported_batches_offline(fetch, monkeypatch, capsys, tmp_path):
+    for path, targets in (
+        ("before.json", (FIRST, SECOND)),
+        ("after.json", (SECOND, FIRST)),
+    ):
+        assert invoke(monkeypatch, *targets, "--json") == 0
+        (tmp_path / path).write_text(capsys.readouterr().out, encoding="utf8")
+    fetch.reset_mock()
+    assert (
+        invoke(
+            monkeypatch,
+            "diff",
+            "before.json",
+            "after.json",
+            "--json",
+            "--fail-on-new",
+            "low",
+            "--max-score-drop",
+            "0",
+        )
+        == 0
+    )
+    fetch.assert_not_called()
+    result = json.loads(capsys.readouterr().out)
+    assert result["passed"]
+    assert [item["target"] for item in result["comparisons"]] == [FIRST, SECOND]
+    assert all(not item["new"] and not item["fixed"] for item in result["comparisons"])
