@@ -1,7 +1,7 @@
 import argparse
 import sys
-from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from rich.console import Console
 from rich.panel import Panel
