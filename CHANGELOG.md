@@ -74,21 +74,6 @@
 
 ---
 
-## [0.9.0] - 2026-12-25
-
-### Fixed
-
-- Honor explicit method, timeout and redirect flags over configuration defaults.
-- Disable severity checks with `--fail-on none` and enforce explicit minimum scores independently.
-- Preserve each target's file exports using numbered filenames.
-- Emit a single parseable JSON or SARIF document on stdout, including parallel scans.
-
-### Added
-
-- CLI integration tests covering configuration, policy, multi-target exports and stdout.
-
----
-
 ## [0.6.0] - 2026-08-02
 
 ### Added
